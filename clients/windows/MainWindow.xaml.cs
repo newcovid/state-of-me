@@ -117,8 +117,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void OpenCollection(object sender, RoutedEventArgs e) => ShowPage("Collection");
     void ConnectionView()
     {
+        account.RefreshDeviceConnection();
         bool connected = settings.Token.Length >= 24 && !string.IsNullOrWhiteSpace(settings.Account);
-        AccountLabel.Text = settings.ConnectionInvalid ? "设备连接已失效，请断开后重新登录添加本机" : connected ? "设备同步连接：" + settings.Account + "。" + (settings.AccountSession.Length >= 24 ? "管理会话已登录。" : "管理会话未登录；在上方登录即可管理分享，无需断开同步连接。") : "尚未连接设备，请在上方登录或注册。";
+        AccountLabel.Text = settings.ConnectionInvalid ? "设备连接已失效，请在上方重新连接本机；如未登录，请登录原账号。采集设置会保留。" : connected ? "设备同步连接：" + settings.Account + "。" + (settings.AccountSession.Length >= 24 ? "管理会话已登录。" : "管理会话未登录；在上方登录即可管理分享，无需断开同步连接。") : "尚未连接设备，请在上方登录或注册。";
         DisconnectButton.IsEnabled = connected;
     }
     static async Task<JsonElement> AccountRequest(string endpoint, string path, object body, CancellationToken cancellation, string token = "")

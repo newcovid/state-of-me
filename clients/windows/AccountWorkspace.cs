@@ -1,4 +1,5 @@
 using System.IO;
+using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Windows;
@@ -21,6 +22,7 @@ public sealed class AccountWorkspace
     long publicRevision, groupRevision; JsonElement info, me; bool busy, recoverySaved; string recovery = ""; string renderedGroup = "";
 
     readonly Window owner; readonly Action openSettings; readonly Action? openCollection;
+    bool waitingForConnection, retryStartup;
     public UserControl SettingsContent { get; } = new();
     public UserControl SharingContent { get; } = new();
     public AccountWorkspace(Window owner, Settings settings, Func<Task> deviceChanged, Action openSettings, Action? openCollection = null)
@@ -33,8 +35,27 @@ public sealed class AccountWorkspace
     }
     public event Action? StateChanged;
     public bool IsBusy => busy;
+    bool renderedConnectionInvalid;
+    public void RefreshDeviceConnection()
+    {
+        if (!busy && me.ValueKind == JsonValueKind.Object && renderedConnectionInvalid != settings.ConnectionInvalid) RenderAccount();
+    }
     public bool CanDisconnect => !busy && (recovery.Length == 0 || recoverySaved);
-    public Task InitializeAsync() => Run(Initialize);
+    public async Task InitializeAsync()
+    {
+        await Run(Initialize);
+        _ = RetryStartupAsync();
+    }
+    async Task RetryStartupAsync()
+    {
+        foreach (var delay in new[] { 5000, 15000, 30000 })
+        {
+            if (!waitingForConnection || !retryStartup) return;
+            await Task.Delay(delay);
+            if (!waitingForConnection || busy || settings.AccountSession.Length < 24) return;
+            await Run(Initialize);
+        }
+    }
     public bool CanClose()
     {
         if (busy) { notice.Text = "请等待当前请求完成后关闭。"; return false; }
@@ -54,9 +75,16 @@ public sealed class AccountWorkspace
     }
     async Task Run(Func<Task> action)
     {
-        if (busy) return; busy = true; tabs.IsEnabled = false; SettingsContent.IsEnabled = false; notice.Text = "正在处理…";
+        if (busy) return; busy = true; retryStartup = false; tabs.IsEnabled = false; SettingsContent.IsEnabled = false; notice.Text = "正在处理…";
         try { await action(); }
-        catch (Exception e) { if (me.ValueKind == JsonValueKind.Object && settings.AccountSession.Length < 24) { settings.ClearAccountSession(); settings.Save(); RenderLogin(); } notice.Text = e is InvalidOperationException ? e.Message : "暂时无法连接服务，请检查网络后重试。"; }
+        catch (Exception e)
+        {
+            if (me.ValueKind == JsonValueKind.Object && settings.AccountSession.Length < 24) { settings.ClearAccountSession(); settings.Save(); RenderLogin(); }
+            retryStartup = waitingForConnection && settings.AccountSession.Length >= 24 && (e is HttpRequestException || e is TaskCanceledException);
+            notice.Text = e is InvalidOperationException ? e.Message : waitingForConnection
+                ? "暂时无法连接服务，已保存的登录仍保留。网络恢复后可点击“重试连接”。"
+                : "暂时无法连接服务，请检查网络后重试。";
+        }
         finally { busy = false; tabs.IsEnabled = true; SettingsContent.IsEnabled = true; StateChanged?.Invoke(); }
     }
     string Endpoint => AccountApi.NormalizeEndpoint(endpoint.Text);
@@ -67,6 +95,12 @@ public sealed class AccountWorkspace
     async Task Initialize()
     {
         endpoint.Text = settings.Endpoint; username.Text = settings.Account;
+        if (settings.AccountSession.Length >= 24)
+        {
+            RenderSavedSession();
+            await Refresh();
+            return;
+        }
         if (settings.Endpoint.Length > 0)
         {
             try { info = await api.Request(Endpoint, "/v1/accounts/info", authenticated: false); }
@@ -74,13 +108,24 @@ public sealed class AccountWorkspace
         }
         if (settings.AccountSession.Length >= 24) await Refresh(); else RenderLogin();
     }
+    void RenderSavedSession()
+    {
+        waitingForConnection = true;
+        accountPanel.Children.Clear(); groupPanel.Children.Clear(); publicPanel.Children.Clear();
+        accountPanel.Children.Add(Label("已保存账号登录：" + settings.NativeAccount, 18));
+        accountPanel.Children.Add(Label("正在连接服务器以读取账号设置。开机网络尚未就绪时会自动重试；无需重新输入密码。", 13));
+        accountPanel.Children.Add(Button("重试连接", Initialize, true));
+        groupPanel.Children.Add(Label("连接服务器后读取群分享范围。"));
+        publicPanel.Children.Add(Label("连接服务器后读取公开范围。"));
+    }
     void RenderLogin()
     {
+        waitingForConnection = false;
         bindCommand.Text = ""; bindCommand.Visibility = Visibility.Collapsed;
         me = default; publicChecks.Clear(); groupChecks.Clear(); renderedGroup = ""; publicRevision = groupRevision = 0; accountPanel.Children.Clear(); groupPanel.Children.Clear(); publicPanel.Children.Clear();
         groupPanel.Children.Add(Label("登录后，在这里验证 QQ 并管理各群的分享范围。")); publicPanel.Children.Add(Label("登录后，在这里选择公开字段。新账号默认不公开。"));
         groupPanel.Children.Add(Button("前往设置登录", () => { openSettings(); return Task.CompletedTask; })); publicPanel.Children.Add(Button("前往设置登录", () => { openSettings(); return Task.CompletedTask; }));
-        accountPanel.Children.Add(Label(settings.Token.Length >= 24 ? "当前设备已连接；登录一次即可在客户端管理账号。" : "登录后，本机会自动添加到你的账号。", 18));
+        accountPanel.Children.Add(Label(settings.ConnectionInvalid ? "本机连接已失效；登录原账号即可重新连接，保留采集设置。" : settings.Token.Length >= 24 ? "当前设备已连接；登录一次即可在客户端管理账号。" : "登录后，本机会自动添加到你的账号。", 18));
         accountPanel.Children.Add(Label("服务地址")); endpoint.IsReadOnly = settings.Token.Length >= 24; accountPanel.Children.Add(endpoint);
         accountPanel.Children.Add(Label("账号名")); accountPanel.Children.Add(username);
         accountPanel.Children.Add(Label("密码")); password.Clear(); accountPanel.Children.Add(password);
@@ -138,7 +183,7 @@ public sealed class AccountWorkspace
     {
         if (recovery.Length > 0 && !recoverySaved) throw new InvalidOperationException("请先保存恢复码，再将本机添加到账号。");
         if (settings.Token.Length >= 24 && !string.Equals(settings.Account, settings.NativeAccount, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("账号与本机连接不一致，请先断开旧设备。");
-        var existed = settings.Token.Length >= 24;
+        var existed = settings.CanReuseDeviceConnection;
         var enrollmentId = settings.PrepareEnrollment(Endpoint, settings.NativeAccount); settings.Save();
         var result = await api.Request(Endpoint, "/v1/accounts/devices/enroll", new { label = Environment.MachineName, platform = "windows", existing_token = existed ? settings.Token : "", enrollment_id = enrollmentId });
         var token = String(result, "token"); var account = String(result, "account");
@@ -170,6 +215,8 @@ public sealed class AccountWorkspace
     }
     void RenderAccount()
     {
+        waitingForConnection = false;
+        renderedConnectionInvalid = settings.ConnectionInvalid;
         accountPanel.Children.Clear();
         accountPanel.Children.Add(Label("账号管理已登录：" + String(me, "name"), 20)); accountPanel.Children.Add(Label(Endpoint, 12));
         var controls = new WrapPanel(); controls.Children.Add(Button("刷新账号", Refresh)); controls.Children.Add(Button("退出账号管理", Logout)); accountPanel.Children.Add(controls);
@@ -180,10 +227,10 @@ public sealed class AccountWorkspace
             accountPanel.Children.Add(new TextBox { Text = recovery, IsReadOnly = true, TextWrapping = TextWrapping.Wrap });
             accountPanel.Children.Add(Button(recoverySaved ? "再次保存恢复码文件" : "保存恢复码文件", () => { var picker = new SaveFileDialog { FileName = "StateOfMe-恢复码.txt", Filter = "文本文件|*.txt" }; if (picker.ShowDialog(owner) == true) { File.WriteAllText(picker.FileName, "State of Me\n服务：" + Endpoint + "\n账号：" + settings.NativeAccount + "\n恢复码：" + recovery, Encoding.UTF8); recoverySaved = true; RenderAccount(); notice.Text = settings.Token.Length < 24 ? "恢复码已保存。下一步：点击“将本机添加到账号”。" : "恢复码已保存，请私密保管。"; } return Task.CompletedTask; }, !recoverySaved));
         }
-        if (settings.Token.Length < 24)
+        if (settings.Token.Length < 24 || settings.ConnectionInvalid)
         {
-            accountPanel.Children.Add(Label(recovery.Length > 0 && !recoverySaved ? "保存恢复码后，将本机添加到账号；随后选择采集内容。" : "下一步：将本机添加到账号，再选择采集内容。", 13));
-            var enroll = Button("将本机添加到账号", async () => { await Enroll(); await Refresh(); notice.Text = "本机已添加。下一步：前往采集选择信息，保存后到概览开始同步。"; }, true);
+            accountPanel.Children.Add(Label(settings.ConnectionInvalid ? "本机旧连接已失效。重新连接会保留采集设置，成功后到概览开始同步。" : recovery.Length > 0 && !recoverySaved ? "保存恢复码后，将本机添加到账号；随后选择采集内容。" : "下一步：将本机添加到账号，再选择采集内容。", 13));
+            var enroll = Button(settings.ConnectionInvalid ? "重新连接本机" : "将本机添加到账号", async () => { await Enroll(); await Refresh(); notice.Text = "本机已连接，采集设置已保留。到概览点击开始同步。"; }, true);
             enroll.IsEnabled = recovery.Length == 0 || recoverySaved; accountPanel.Children.Add(enroll);
         }
         else if (openCollection != null)
@@ -191,7 +238,7 @@ public sealed class AccountWorkspace
             accountPanel.Children.Add(Label("本机已连接。采集页选择本机信息，分享页管理账号对外范围；同步在概览开始或暂停。", 13));
             accountPanel.Children.Add(Button("前往采集", () => { openCollection(); notice.Text = "选择采集信息并保存后，到概览开始同步。"; return Task.CompletedTask; }, true));
         }
-        if (settings.Token.Length < 24 && settings.EnrollmentId.Length > 0) accountPanel.Children.Add(Button("重新开始设备登记", () => { if (!Confirm("仅在服务器提示原登记已撤销时使用。网络超时请继续原登记，避免重复设备。确认开始一次新的登记？", "重置登记请求")) return Task.CompletedTask; settings.EnrollmentId = ""; settings.Save(); notice.Text = "已重置，请点击将本机添加到账号。"; return Task.CompletedTask; }));
+        if (!settings.CanReuseDeviceConnection && settings.EnrollmentId.Length > 0) accountPanel.Children.Add(Button("重新开始设备登记", () => { if (!Confirm("仅在服务器提示原登记已撤销时使用。网络超时请继续原登记，避免重复设备。确认开始一次新的登记？", "重置登记请求")) return Task.CompletedTask; settings.EnrollmentId = ""; settings.Save(); notice.Text = "已重置，请点击添加或重新连接本机。"; return Task.CompletedTask; }));
         accountPanel.Children.Add(Label("我的设备", 19));
         foreach (var device in Items(me, "devices"))
         {

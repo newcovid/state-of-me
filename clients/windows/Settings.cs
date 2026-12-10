@@ -5,8 +5,12 @@ using System.Text.Json;
 namespace StateOfMe;
 public sealed class Settings
 {
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, JsonElement>? AdditionalSettings { get; set; }
     public string Endpoint { get; set; } = "";
     public bool ConnectionInvalid { get; set; } = false;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool CanReuseDeviceConnection => !ConnectionInvalid && Token.Length >= 24;
     public string Account { get; set; } = "";
     public string ProtectedToken { get; set; } = "";
     public string EnrollmentId { get; set; } = "";

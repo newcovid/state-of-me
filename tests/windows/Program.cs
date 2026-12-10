@@ -1,5 +1,7 @@
 using StateOfMe;
 static void Check(bool condition,string name){if(!condition)throw new Exception(name);}
+var futureSettings = System.Text.Json.JsonSerializer.Deserialize<Settings>("{\"FuturePreference\":{\"enabled\":true}}")!;
+Check(System.Text.Json.JsonSerializer.Serialize(futureSettings).Contains("\"FuturePreference\":{\"enabled\":true}"), "saving a compatible client preserves unknown settings");
 var policy=new PublishPolicy();Check(policy.Due(0,"a"),"initial");policy.Success(0,"a");Check(!policy.Due(19999,"a"),"dedup");Check(policy.Due(20000,"a"),"heartbeat");Check(policy.Due(1200,"b"),"event");policy.Fail(1200);Check(!policy.Due(6199,"b",true),"forced event respects retry");Check(policy.Due(6200,"b"),"retry");for(int i=0;i<15;i++)policy.Fail(10000);Check(policy.RetryAt==310000,"retry cap");policy.Reset();Check(policy.Due(10001,"a"),"reconnect");
 var cfg=new Settings{Apps=new(){"Editor"}};Check(cfg.Permitted("editor"),"case insensitive whitelist");Check(!cfg.Permitted("browser"),"unknown denied");cfg.AppMode="blacklist";Check(!cfg.Permitted("EDITOR")&&cfg.Permitted("browser"),"blacklist");cfg.AppMode="off";Check(!cfg.Permitted("editor"),"disabled");cfg.Token="test-only-not-a-real-credential";Check(cfg.Token=="test-only-not-a-real-credential","DPAPI round trip");Check(!cfg.ProtectedToken.Contains("test-only"),"encrypted storage");
 var lines=LyricsIndex.Parse("[offset:-100]\n[00:00.100]start\n[00:01.20][00:02.300]repeat\n[00:01.20]replace\n[999:59.999]end");Check(lines.Count==4,"timestamps and duplicate");Check(lines[0].Time==0&&lines[1].Time==1100&&lines[1].Text=="replace","offset and fractions");Check(LyricsIndex.Parse("plain lyrics").Count==0,"plain not synchronized");Check(LyricsIndex.Parse("[00:01]"+new string('x',300))[0].Text.Length==200,"line bound");
@@ -29,7 +31,50 @@ Check(AccountApi.NormalizeEndpoint(" https://example.com/presence/ ")=="https://
 foreach(var invalid in new[]{"http://example.com","https://user:password@example.com","https://example.com/?token=secret","https://example.com/#account"}){bool rejected=false;try{AccountApi.NormalizeEndpoint(invalid);}catch(InvalidOperationException){rejected=true;}Check(rejected,"reject unsafe endpoint "+invalid);}
 Console.WriteLine("Native account credential separation, expiry and service binding tests passed");
 
+var shortPasswordError = """
+{"detail":[{"type":"string_too_short","loc":["body","password"],"msg":"String should have at least 10 characters","input":"do-not-echo","ctx":{"min_length":10}}]}
+""";
+var passwordMessage = AccountApi.ErrorMessage(System.Net.HttpStatusCode.UnprocessableEntity, shortPasswordError);
+Check(passwordMessage.Contains("10–128") && !passwordMessage.Contains("do-not-echo"), "422 password validation explains length without exposing submitted input");
+Check(AccountApi.ErrorMessage(System.Net.HttpStatusCode.UnprocessableEntity, """
+{"detail":[{"type":"string_pattern_mismatch","loc":["body","name"],"input":"private account"}]}
+""").Contains("3–32"), "422 account validation explains accepted account format");
+foreach (var malformedError in new[] { "<html>gateway error</html>", "[]", "{\"detail\":null}", "{\"detail\":[null,{},42,{\"loc\":\"password\"},{\"loc\":[\"body\",\"unknown\"],\"input\":\"private-value\",\"msg\":\"private-value\"}]}" })
+    Check(AccountApi.ErrorMessage(System.Net.HttpStatusCode.UnprocessableEntity, malformedError).Contains("HTTP 422") && !AccountApi.ErrorMessage(System.Net.HttpStatusCode.UnprocessableEntity, malformedError).Contains("private-value"), "invalid or unknown validation response remains safe and actionable");
+Check(AccountApi.ErrorMessage(System.Net.HttpStatusCode.Unauthorized, "{\"detail\":\"账号或密码不正确\"}") == "账号或密码不正确", "ordinary server authentication errors remain readable");
+Console.WriteLine("Account validation messages and secret-redaction tests passed");
+
+var retainedLogin = new Settings { Endpoint = "https://example.test", NativeEndpoint = "https://example.test", NativeAccount = "alice", AccountSessionExpiresAt = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds() };
+retainedLogin.AccountSession = "test-session-retained-through-startup-network-failure";
+retainedLogin.Token = "test-device-credential-retained";
+var encryptedSessionBefore = retainedLogin.ProtectedAccountSession;
+foreach (var failure in new[] { "offline", "timeout", "gateway" })
+{
+    var attempts = 0;
+    var startupApi = new AccountApi(retainedLogin, () => new TestAccountHandler(() =>
+    {
+        if (attempts++ == 0)
+        {
+            if (failure == "offline") throw new System.Net.Http.HttpRequestException("network not ready");
+            if (failure == "timeout") throw new TaskCanceledException("connection timed out");
+            return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.BadGateway) { Content = new System.Net.Http.StringContent("<html>gateway unavailable</html>") };
+        }
+        return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new System.Net.Http.StringContent("{\"name\":\"alice\"}") };
+    }));
+    bool transientFailure = false;
+    try { await startupApi.Request(retainedLogin.Endpoint, "/v1/accounts/me"); }
+    catch (Exception e) when (e is System.Net.Http.HttpRequestException || e is TaskCanceledException) { transientFailure = true; }
+    Check(transientFailure && retainedLogin.ProtectedAccountSession == encryptedSessionBefore && retainedLogin.Token == "test-device-credential-retained", "startup failure retains both credentials: " + failure);
+    Check((await startupApi.Request(retainedLogin.Endpoint, "/v1/accounts/me")).GetProperty("name").GetString() == "alice", "saved session reconnects without password after " + failure);
+}
+Console.WriteLine("Startup offline, timeout and gateway recovery retain saved login tests passed");
+
 var enrolling = new Settings(); var enrollment = enrolling.PrepareEnrollment("https://example.test", "alice");
+Check(!enrolling.CanReuseDeviceConnection, "new device must enroll without an existing token");
+enrolling.Token = "old-test-device-credential-for-reconnect";
+Check(enrolling.CanReuseDeviceConnection, "healthy connection reuses its device token");
+enrolling.ConnectionInvalid = true;
+Check(!enrolling.CanReuseDeviceConnection && enrolling.Token.Length >= 24, "revoked connection must enroll without sending its retained old token");
 Check(enrolling.PrepareEnrollment("https://example.test", "alice") == enrollment, "enrollment retries retain id");
 Check(enrolling.PrepareEnrollment("https://example.test", "bob") != enrollment, "different account gets independent enrollment");
 Console.WriteLine("Windows account isolation and enrollment idempotency tests passed");
@@ -88,4 +133,9 @@ if (args.Length == 2)
     var normalized = WhatPulseSource.SummarizeAll(live, null, 20, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
     File.WriteAllText(args[1], normalized.ToJsonString());
     Console.WriteLine("Normalized live snapshot field count: " + normalized.Count);
+}
+
+sealed class TestAccountHandler(Func<System.Net.Http.HttpResponseMessage> response) : System.Net.Http.HttpMessageHandler
+{
+    protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(response());
 }
