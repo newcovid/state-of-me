@@ -178,7 +178,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "${SOM_ANDROID_KEYSTORE_BASE64}" | base64 -d > "${{ runner.temp }}/release.keystore"
-      - name: Build signed release APK
+      - name: Build signed split-ABI release APKs
         working-directory: clients/flutter
         env:
           SOM_REQUIRE_RELEASE_SIGNING: '1'
@@ -188,17 +188,19 @@ jobs:
           SOM_ANDROID_KEY_PASSWORD: ${{ secrets.SOM_ANDROID_KEY_PASSWORD }}
         run: |
           flutter pub get
-          flutter build apk --release
+          flutter build apk --release --split-per-abi
       - name: Remove temporary keystore
         if: always()
         run: rm -f "${{ runner.temp }}/release.keystore"
-      - name: Stage release APK
+      - name: Stage release APKs
         env:
           REL_VERSION: ${{ needs.preflight.outputs.version }}
         run: |
           mkdir -p release-artifacts
-          cp clients/flutter/build/app/outputs/flutter-apk/app-release.apk \
-            "release-artifacts/state-of-me-android-v${REL_VERSION}.apk"
+          cp clients/flutter/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+            "release-artifacts/state-of-me-android-v${REL_VERSION}-arm64-v8a.apk"
+          cp clients/flutter/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk \
+            "release-artifacts/state-of-me-android-v${REL_VERSION}-armeabi-v7a.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: android-artifacts

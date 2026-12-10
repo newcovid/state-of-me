@@ -34,12 +34,15 @@ class DesktopLifecycleService with WindowListener, TrayListener {
         await windowManager.focus();
       });
       windowManager.addListener(this);
+    } catch (_) {
+      // Headless or test environments without native window plugin.
+    }
+    try {
       trayManager.addListener(this);
-
       store.addListener(_syncTrayState);
       await _syncTrayState();
     } catch (_) {
-      // Headless or test environments without native desktop plugins.
+      // Headless or test environments without native tray plugin.
     }
   }
 
