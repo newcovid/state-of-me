@@ -61,8 +61,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             });
         AppList.ItemsSource = apps;
         PlayerList.ItemsSource = players;
-        engine = new(settings, Dispatcher);
-        engine.Updated += UpdateView;
+        engine = new(settings);
+        engine.Updated += () => Dispatcher.BeginInvoke(UpdateView);
         var configuredToken = settings.Token; var configuredEndpoint = settings.Endpoint;
         account = new AccountWorkspace(this, settings, async () => { if (configuredToken != settings.Token || configuredEndpoint != settings.Endpoint) { await engine.Configure(settings); configuredToken = settings.Token; configuredEndpoint = settings.Endpoint; } ConnectionView(); UpdateView(); }, () => ShowPage("Settings"), () => ShowPage("Collection"));
         account.StateChanged += () => { ConnectionView(); UpdateView(); };

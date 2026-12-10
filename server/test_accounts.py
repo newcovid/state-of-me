@@ -69,7 +69,9 @@ class AccountTests(unittest.TestCase):
         from server import scopes
         self.assertEqual(scopes.project_device({'usage_summary': pulse}, ['usage_summary.account_rank_words'])['usage_summary'], {'account_rank_words': 4})
         self.assertIn('usage_summary.profiles', scopes.KEYS)
-        self.assertEqual(len(m.UsageSummary.model_fields), 64)
+        self.assertIn('usage_summary.metrics', scopes.KEYS)
+        self.assertEqual(len(m.UsageSummary.model_fields), 65)
+        self.assertIn('metrics', m.UsageSummary.model_fields)
         # Reject malformed statistics instead of letting structured profile data escape its contract.
         bad = dict(pulse, profiles=[{'name': 'x'*129}])
         response = self.x.post('/v1/events', headers={'Authorization': 'Bearer '+device['token']},

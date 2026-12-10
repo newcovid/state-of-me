@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "name": "flclash",
+  "modes": {
+    "light": {
+      "bg": "#f6f8fb",
+      "card_surface": "#ffffff",
+      "card_surface_elevated": "#eef3f8",
+      "fg": "#1a2430",
+      "fg_muted": "#536579",
+      "border": "rgba(26, 36, 48, 0.12)",
+      "primary": "#235d91",
+      "primary_container": "#d8e7f6",
+      "on_primary_container": "#103252",
+      "success": "#16803c",
+      "warning": "#b45309",
+      "error": "#b91c1c"
+    },
+    "dark": {
+      "bg": "#0f141b",
+      "card_surface": "#171f29",
+      "card_surface_elevated": "#1e2836",
+      "fg": "#e6edf5",
+      "fg_muted": "#94a7bc",
+      "border": "rgba(230, 237, 245, 0.12)",
+      "primary": "#5fa0db",
+      "primary_container": "#1d3c5c",
+      "on_primary_container": "#d8e7f6",
+      "success": "#4ade80",
+      "warning": "#fbbf24",
+      "error": "#f87171"
+    },
+    "pure_black": {
+      "bg": "#000000",
+      "card_surface": "#0a0a0c",
+      "card_surface_elevated": "#141418",
+      "fg": "#f3f5f8",
+      "fg_muted": "#9aa3b2",
+      "border": "rgba(255,255,255,0.12)",
+      "primary": "#5fa0db",
+      "primary_container": "#182f48",
+      "on_primary_container": "#d8e7f6",
+      "success": "#4ade80",
+      "warning": "#fbbf24",
+      "error": "#f87171"
+    }
+  },
+  "seeds": {
+    "indigo_slate": "#235d91",
+    "teal_mint": "#00897b",
+    "violet_bloom": "#6750a4",
+    "amber_warm": "#d97706"
+  },
+  "geometry": {
+    "card_radius": 18,
+    "hero_radius": 20,
+    "chip_radius": 999,
+    "border_width": 1,
+    "bento_gap": 12
+  },
+  "typography": {
+    "sans": "\"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", system-ui, -apple-system, sans-serif",
+    "mono": "\"JetBrains Mono\", \"Cascadia Code\", \"SFMono-Regular\", Consolas, monospace"
+  }
+}

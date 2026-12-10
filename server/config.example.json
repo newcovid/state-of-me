@@ -1,5 +1,6 @@
 {
   "ttl_seconds": 45,
+  "trusted_proxies": [],
   "accounts": {
     "registration": true,
     "max_users": 100,

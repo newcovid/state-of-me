@@ -1,15 +1,21 @@
-# State of Me Windows 0.17.1 开发预览
+# State of Me Windows 0.18.0
 
-适用 Windows 10/11 x64。此发行包包含运行时，不必另装 .NET。
+适用 Windows 10/11 x64。官方安装包 `StateOfMe-Setup-v0.18.0-win-x64.exe`（由 `deploy/windows/state-of-me.iss` 构建）已包含 Flutter 统一桌面 UI（`StateOfMe.exe`）与自包含的后台采集引擎（`StateOfMe.Worker.exe`），不必另装 .NET 运行时。
 
-需要固定开机入口时，从解压目录运行 `powershell -ExecutionPolicy Bypass -File .\Install.ps1`。安装器将客户端放入当前用户的 `%LOCALAPPDATA%\StateOfMe\app`，创建桌面入口，并在原已开启开机启动时更新启动项。安装前备份配置与已有程序到 `%LOCALAPPDATA%\StateOfMe\updates`。后续更新仍使用同一目录；配置与凭据保留。开发者可通过 `-LegacyDirectories` 指定旧预览版目录，安装器备份旧入口并改为转到固定安装目录。
+## 安装与自动更新
 
-1. 更新时先在旧版本托盘菜单选择“退出”，再解压并运行 `StateOfMe.exe`。原采集配置保留。
-2. 新用户在“设置”填写维护者提供的 HTTPS 服务地址，直接登录或注册。
-3. 注册后先将恢复码保存到私密位置，再点击“将本机添加到账号”。已有账号登录后自动添加本机；已有设备只需登录所属账号即可管理权限，不会重新注册或静默换人。
-4. 在“采集”选择本机应用、设备信息、播放器和歌词目录，点击“保存采集设置”。再到“概览”点击“开始同步”；保存配置不会自动开启同步，新设备默认暂停。
-5. 在“分享 → QQ 群”输入群号，生成验证命令并复制到 QQ；返回点击“刷新验证结果”，核对真实 QQ 和群号后确认。新群还需读取分享范围、勾选字段并保存。原有已授权群的范围会保留。
-6. “分享 → 公开展示”按字段选择公开数据，保存前会列出公开内容。全部不选即关闭公开。服务器没有接入的群需由维护者配置，普通用户输入群号不会自动给机器人开通新群。
+1. 运行标准安装程序 `StateOfMe-Setup-v0.18.0-win-x64.exe`，默认免管理员权限安装到当前用户的 `%LOCALAPPDATA%\StateOfMe\app`，可按需勾选创建桌面快捷方式与开机自动启动。
+2. 安装和升级前会自动检测并关闭运行中的 `StateOfMe.exe` 与 `StateOfMe.Worker.exe`（单实例互斥锁 `Local\StateOfMe.Desktop`），保留既有 `%LOCALAPPDATA%\StateOfMe\settings.json` 与本机 DPAPI 凭据，并自动迁移 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\StateOfMe` 开机启动项。
+3. 在桌面端“设置 → 版本与更新检查”支持从 HTTPS `latest.json`（默认指向 GitHub Releases 最新清单）检查更新、校验 SHA-256 并静默安装更新；启动安装器前会先向 `StateOfMe.Worker.exe` 发送 `engine.shutdown` 并安全退出主程序。
+4. 发布与构建细则见 [发布与安装包文档](../../docs/RELEASE.md)。
+
+## 使用说明
+
+1. 新用户在“设置”填写维护者提供的 HTTPS 服务地址，直接登录或注册。
+2. 注册后先将恢复码保存到私密位置，再点击“将本机添加到账号”。已有账号登录后自动添加本机；已有设备只需登录所属账号即可管理权限，不会重新注册或静默换人。
+3. 在“采集”选择本机应用、设备信息、播放器和歌词目录，点击“保存采集设置”。再到“概览”点击“开始同步”；保存配置不会自动开启同步，新设备默认暂停。
+4. 在“分享 → QQ 群”输入群号，生成验证命令并复制到 QQ；返回点击“刷新验证结果”，核对真实 QQ 和群号后确认。新群还需读取分享范围、勾选字段并保存。原有已授权群的范围会保留。
+5. “分享 → 公开展示”按字段选择公开数据，保存前会列出公开内容。全部不选即关闭公开。服务器没有接入的群需由维护者配置，普通用户输入群号不会自动给机器人开通新群。
 
 账号管理会话与后台采集凭据分离，均使用 Windows 当前用户 DPAPI 保护；账号会话额外绑定服务地址。账号管理会话过期需要重新登录，设备同步仍按原设置运行。“退出账号管理”只退出管理会话；设置页“断开此设备”则停止并撤销本机采集连接。
 
@@ -27,9 +33,9 @@
 
 可选 WhatPulse 仅使用本机 API，不安装或不开启该项也可以正常使用。长期凭据使用 Windows 当前用户 DPAPI 保存。设备通过原生账号登录登记；网络重试使用同一登记标识，避免重复设备。
 
-完整说明：[快速入门](https://github.com/newcovid/state-of-me/blob/main/docs/QUICKSTART.md) · [多用户与隐私范围](https://github.com/newcovid/state-of-me/blob/main/docs/MULTIUSER-0.15.md) · [开源项目](https://github.com/newcovid/state-of-me)
+完整说明：[快速入门](https://github.com/newcovid/state-of-me/blob/main/docs/QUICKSTART.md) · [多用户与隐私范围](https://github.com/newcovid/state-of-me/blob/main/docs/MULTIUSER-0.15.md) · [发布与安装包](../../docs/RELEASE.md) · [开源项目](https://github.com/newcovid/state-of-me)
 
-发布包附第三方许可。TagLibSharp 对应源码随分发合集单独提供。此版本仍为开发预览。
+发布包附第三方许可。TagLibSharp 对应源码随分发合集单独提供。
 
 四页职责、保存边界与导航生命周期见 [Windows 0.16 布局说明](../../docs/WINDOWS-LAYOUT-0.16.md)。
 

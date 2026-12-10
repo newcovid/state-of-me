@@ -1,0 +1,296 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version without v prefix (must match VERSION)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install -r server/requirements.txt httpx
+      - id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          file_version="$(tr -d '[:space:]' < VERSION)"
+          if [ "${{ github.event_name }}" = "push" ]; then
+            tag="${GITHUB_REF_NAME}"
+            if [ "${tag}" != "v${file_version}" ]; then
+              echo "::error::Tag ${tag} does not match v${file_version} from VERSION"
+              exit 1
+            fi
+          else
+            input_version="${{ github.event.inputs.version }}"
+            if [ -n "${input_version}" ] && [ "${input_version}" != "${file_version}" ]; then
+              echo "::error::Input version ${input_version} does not match VERSION ${file_version}"
+              exit 1
+            fi
+            tag="v${file_version}"
+          fi
+          is_prerelease="false"
+          if [[ "${file_version}" == *-* ]]; then
+            is_prerelease="true"
+          fi
+          echo "version=${file_version}" >> "${GITHUB_OUTPUT}"
+          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+          echo "is_prerelease=${is_prerelease}" >> "${GITHUB_OUTPUT}"
+      - run: python scripts/check_versions.py
+      - run: python scripts/check_contracts.py
+
+  docker:
+    needs: preflight
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: image
+        shell: bash
+        run: |
+          repo_lower="$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          tags="ghcr.io/${repo_lower}:${{ needs.preflight.outputs.tag }},ghcr.io/${repo_lower}:${{ needs.preflight.outputs.version }}"
+          if [ "${{ needs.preflight.outputs.is_prerelease }}" != "true" ]; then
+            tags="${tags},ghcr.io/${repo_lower}:latest"
+          fi
+          echo "tags=${tags}" >> "${GITHUB_OUTPUT}"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.image.outputs.tags }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  web-and-astrbot:
+    needs: preflight
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+      - name: Build web and Halo widget
+        working-directory: web
+        run: |
+          npm ci
+          npm run check
+          npm run build
+      - name: Package widget and AstrBot artifacts
+        env:
+          REL_VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-artifacts
+          cp server/web/dist/widget.js "release-artifacts/state-of-me-widget-v${REL_VERSION}.js"
+          python - <<'PY'
+          import os
+          import zipfile
+          from pathlib import Path
+
+          ver = os.environ["REL_VERSION"]
+          src = Path("integrations/astrbot")
+          out = Path(f"release-artifacts/state-of-me-astrbot-v{ver}.zip")
+          with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+              for path in sorted(src.rglob("*")):
+                  if path.is_dir():
+                      continue
+                  rel = path.relative_to(src)
+                  if any(part == "__pycache__" for part in rel.parts):
+                      continue
+                  if path.suffix in {".pyc", ".pyo"} or path.name.startswith("test_"):
+                      continue
+                  zf.write(path, Path("state-of-me-astrbot") / rel)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-astrbot-artifacts
+          path: release-artifacts/*
+          if-no-files-found: error
+
+  android:
+    needs: preflight
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Android release signing secrets
+        env:
+          SOM_ANDROID_KEYSTORE_BASE64: ${{ secrets.SOM_ANDROID_KEYSTORE_BASE64 }}
+          SOM_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SOM_ANDROID_KEYSTORE_PASSWORD }}
+          SOM_ANDROID_KEY_ALIAS: ${{ secrets.SOM_ANDROID_KEY_ALIAS }}
+          SOM_ANDROID_KEY_PASSWORD: ${{ secrets.SOM_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for var in SOM_ANDROID_KEYSTORE_BASE64 SOM_ANDROID_KEYSTORE_PASSWORD SOM_ANDROID_KEY_ALIAS SOM_ANDROID_KEY_PASSWORD; do
+            if [ -z "${!var}" ]; then
+              echo "::error::Missing required Android signing secret: ${var}"
+              exit 1
+            fi
+          done
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: 'stable'
+          cache: true
+      - name: Decode Android release keystore
+        env:
+          SOM_ANDROID_KEYSTORE_BASE64: ${{ secrets.SOM_ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          echo "${SOM_ANDROID_KEYSTORE_BASE64}" | base64 -d > "${{ runner.temp }}/release.keystore"
+      - name: Build signed release APK
+        working-directory: clients/flutter
+        env:
+          SOM_REQUIRE_RELEASE_SIGNING: '1'
+          SOM_ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
+          SOM_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SOM_ANDROID_KEYSTORE_PASSWORD }}
+          SOM_ANDROID_KEY_ALIAS: ${{ secrets.SOM_ANDROID_KEY_ALIAS }}
+          SOM_ANDROID_KEY_PASSWORD: ${{ secrets.SOM_ANDROID_KEY_PASSWORD }}
+        run: |
+          flutter pub get
+          flutter build apk --release
+      - name: Remove temporary keystore
+        if: always()
+        run: rm -f "${{ runner.temp }}/release.keystore"
+      - name: Stage release APK
+        env:
+          REL_VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          mkdir -p release-artifacts
+          cp clients/flutter/build/app/outputs/flutter-apk/app-release.apk \
+            "release-artifacts/state-of-me-android-v${REL_VERSION}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-artifacts
+          path: release-artifacts/*
+          if-no-files-found: error
+
+  windows:
+    needs: preflight
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: 'stable'
+          cache: true
+      - name: Ensure InnoSetup ISCC.exe is installed
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $candidates = @(
+            (Get-Command iscc.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -ErrorAction SilentlyContinue),
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+          if (-not $candidates) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'InnoSetup installation failed' }
+            $candidates = @(
+              "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+              "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+            ) | Where-Object { Test-Path -LiteralPath $_ }
+          }
+          if (-not $candidates) { throw 'ISCC.exe not found after installation' }
+          "ISCC_PATH=$($candidates[0])" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Publish headless Windows collector worker
+        run: dotnet publish clients/windows-worker -c Release -r win-x64 --self-contained true
+      - name: Build Flutter Windows release runner
+        working-directory: clients/flutter
+        run: |
+          flutter pub get
+          flutter build windows --release
+      - name: Build Windows InnoSetup installer and latest.json
+        shell: pwsh
+        env:
+          REL_VERSION: ${{ needs.preflight.outputs.version }}
+          REPO_NAME: ${{ github.repository }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $outDir = Join-Path $env:GITHUB_WORKSPACE 'release-artifacts'
+          New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+          & $env:ISCC_PATH "/DAppVersion=$env:REL_VERSION" "/DOutputDir=$outDir" deploy/windows/state-of-me.iss
+          if ($LASTEXITCODE -ne 0) { throw 'InnoSetup compilation failed' }
+          $installer = Join-Path $outDir "StateOfMe-Setup-v$env:REL_VERSION-win-x64.exe"
+          if (-not (Test-Path -LiteralPath $installer)) { throw "Installer not found: $installer" }
+          python scripts/build_release_manifest.py `
+            --version "$env:REL_VERSION" `
+            --repo "$env:REPO_NAME" `
+            --installer "$installer" `
+            --out (Join-Path $outDir 'latest.json')
+          if ($LASTEXITCODE -ne 0) { throw 'latest.json generation failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-artifacts
+          path: release-artifacts/*
+          if-no-files-found: error
+
+  publish:
+    needs: [preflight, docker, web-and-astrbot, android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+      - name: Generate SHA256SUMS.txt
+        working-directory: release-artifacts
+        run: |
+          set -euo pipefail
+          rm -f SHA256SUMS.txt
+          LC_ALL=C sha256sum * | sort -k2 > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.preflight.outputs.tag }}
+          name: State of Me ${{ needs.preflight.outputs.tag }}
+          prerelease: ${{ needs.preflight.outputs.is_prerelease }}
+          generate_release_notes: true
+          files: release-artifacts/*

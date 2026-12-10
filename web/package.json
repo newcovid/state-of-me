@@ -1,0 +1,20 @@
+{
+  "name": "state-of-me-web",
+  "version": "0.18.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "biome check src tests build.mjs vite.config.ts playwright.config.ts && tsc --noEmit",
+    "build": "tsc --noEmit && node build.mjs",
+    "test:e2e": "playwright test",
+    "lint": "biome check src tests build.mjs vite.config.ts playwright.config.ts",
+    "format": "biome format --write src tests build.mjs vite.config.ts playwright.config.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@playwright/test": "^1.50.1",
+    "@types/node": "^26.6.11",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0"
+  }
+}

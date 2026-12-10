@@ -135,7 +135,178 @@ if (args.Length == 2)
     Console.WriteLine("Normalized live snapshot field count: " + normalized.Count);
 }
 
+// 11. Headless DesktopSources (HWND_MESSAGE) lifecycle & collection test
+using (var headlessSources = new DesktopSources(() => { }))
+{
+    Check(headlessSources.MessageWindowHandle != IntPtr.Zero, "headless HWND_MESSAGE window created without WPF");
+    var collected = headlessSources.Collect(new Settings { AppMode = "off", Presence = true, Device = true, Display = true });
+    Check(collected["presence"] != null && collected["device_state"] != null && collected["display"] != null, "headless Win32 sources collect presence, device_state and display");
+}
+Console.WriteLine("Headless HWND_MESSAGE window and Win32 collection tests passed");
+
+// 12. JSON-RPC Worker subprocess round-trip test
+var tempStateDir = Path.Combine(Path.GetTempPath(), "som-worker-test-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(tempStateDir);
+var prevStateDir = Environment.GetEnvironmentVariable("SOM_STATE_DIR");
+try
+{
+    var workerExe = Path.Combine(AppContext.BaseDirectory, "StateOfMe.Worker.exe");
+    Check(File.Exists(workerExe), "StateOfMe.Worker.exe must exist beside test runner");
+
+    var psi = new System.Diagnostics.ProcessStartInfo(workerExe, $"--settings-dir \"{tempStateDir}\"")
+    {
+        RedirectStandardInput = true,
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+        UseShellExecute = false,
+        CreateNoWindow = true,
+        StandardInputEncoding = new System.Text.UTF8Encoding(false),
+        StandardOutputEncoding = new System.Text.UTF8Encoding(false)
+    };
+    using var proc = System.Diagnostics.Process.Start(psi)!;
+    async Task<System.Text.Json.Nodes.JsonObject> RpcCall(int id, string method, object? paramObj = null)
+    {
+        var req = new System.Text.Json.Nodes.JsonObject
+        {
+            ["jsonrpc"] = "2.0",
+            ["id"] = id,
+            ["method"] = method,
+            ["params"] = paramObj == null ? new System.Text.Json.Nodes.JsonObject() : System.Text.Json.Nodes.JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(paramObj))
+        };
+        await proc.StandardInput.WriteLineAsync(req.ToJsonString());
+        await proc.StandardInput.FlushAsync();
+        while (true)
+        {
+            var line = await proc.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            Check(line != null, $"worker closed stdout before responding to {method}");
+            var node = System.Text.Json.Nodes.JsonNode.Parse(line!)!.AsObject();
+            if (node["method"]?.ToString() == "event.state_changed")
+                continue; // skip async state notifications while awaiting response id
+            Check(node["id"]?.GetValue<int>() == id, $"response id matches {id}");
+            return node;
+        }
+    }
+
+    var initResp = await RpcCall(1, "engine.init");
+    Check(initResp["error"] == null && initResp["result"]?["settings"]?["app_mode"]?.ToString() == "whitelist", "worker engine.init succeeds");
+
+    var stateResp = await RpcCall(2, "engine.get_state");
+    Check(stateResp["result"]?["enabled"]?.GetValue<bool>() == false, "worker engine.get_state reports disabled by default");
+
+    var collResp = await RpcCall(3, "engine.set_collection", new { app_mode = "blacklist", apps = new[] { "secret" }, music = true, whatpulse = true, whatpulse_port = 3490, idle_minutes = 5 });
+    Check(collResp["result"]?["settings"]?["app_mode"]?.ToString() == "blacklist", "worker engine.set_collection applies app_mode");
+    Check(collResp["result"]?["settings"]?["enabled"]?.GetValue<bool>() == false, "worker engine.set_collection preserves paused intent");
+
+    var manualResp = await RpcCall(4, "engine.set_manual_status", new { text = "coding", duration_minutes = 30 });
+    Check(manualResp["result"]?["settings"]?["manual_text"]?.ToString() == "coding", "worker engine.set_manual_status updates manual status");
+
+    var saveResp = await RpcCall(5, "settings.save", new { auto_start = false, update_registry = false, additional_settings = new { theme = "pure_black" } });
+    Check(saveResp["result"]?["additional_settings"]?["theme"]?.ToString() == "pure_black", "worker settings.save persists additional_settings");
+
+    var getResp = await RpcCall(6, "settings.get");
+    Check(getResp["result"]?["ProtectedToken"] == null && getResp["result"]?["ProtectedAccountSession"] == null, "worker settings.get never leaks DPAPI blobs");
+
+    var errResp = await RpcCall(7, "engine.start_sync");
+    Check(errResp["error"]?["code"]?.GetValue<int>() == -32000, "worker engine.start_sync rejects unauthenticated device cleanly");
+
+    var shutdownResp = await RpcCall(8, "engine.shutdown");
+    Check(shutdownResp["result"]?["ok"]?.GetValue<bool>() == true, "worker engine.shutdown acknowledges");
+
+    await proc.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+    Check(proc.ExitCode == 0, "worker exits cleanly with code 0");
+    Console.WriteLine("Windows JSON-RPC Worker subprocess round-trip tests passed");
+
+    // 13. Worker DPAPI + AccountApi bridge round-trip test
+    Environment.SetEnvironmentVariable("SOM_STATE_DIR", tempStateDir);
+    var accountSettings = Settings.Load();
+    string? seenAuthHeader = null;
+    string? seenAccountHeader = null;
+    using var workerBridge = new StateOfMe.Worker.WorkerServer(accountSettings, () => new TestAccountHandlerWithRequest(req =>
+    {
+        var path = req.RequestUri!.AbsolutePath;
+        if (path == "/v1/accounts/info")
+            return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new System.Net.Http.StringContent("{\"registration\":true,\"scopes\":[],\"groups\":[]}") };
+        if (path == "/v1/accounts/login")
+            return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new System.Net.Http.StringContent("{\"name\":\"alice\",\"access_token\":\"session-token-at-least-24-chars\",\"expires_in\":3600}") };
+        if (path == "/v1/accounts/devices/enroll")
+            return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new System.Net.Http.StringContent("{\"account\":\"alice\",\"device\":\"dev-1\",\"token\":\"device-token-at-least-24-chars\"}") };
+        if (path == "/v1/accounts/me")
+            return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new System.Net.Http.StringContent("{\"name\":\"alice\",\"scope_revision\":3,\"public_fields\":[],\"groups\":[],\"devices\":[]}") };
+        if (path == "/v1/accounts/public")
+        {
+            seenAuthHeader = req.Headers.Authorization?.ToString();
+            seenAccountHeader = req.Headers.TryGetValues("X-SOM-Account", out var vals) ? vals.FirstOrDefault() : null;
+            return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new System.Net.Http.StringContent("{\"ok\":true,\"scope_revision\":4}") };
+        }
+        if (path == "/v1/accounts/logout")
+            return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new System.Net.Http.StringContent("{\"ok\":true}") };
+        return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
+    }));
+
+    var loginLine = await workerBridge.HandleLineAsync("""{"jsonrpc":"2.0","id":10,"method":"account.login","params":{"endpoint":"https://status.example.test","name":"alice","password":"strong-password-123"}}""");
+    var loginJson = System.Text.Json.Nodes.JsonNode.Parse(loginLine)!.AsObject();
+    Check(loginJson["error"] == null && loginJson["result"]?["state"]?["connected"]?.GetValue<bool>() == true, "worker account.login enrolls device via DPAPI");
+    Check(loginJson["result"]?["state"]?["has_account_session"]?.GetValue<bool>() == true, "worker account.login saves account session");
+
+    var diskJson = File.ReadAllText(Path.Combine(tempStateDir, "settings.json"));
+    Check(!diskJson.Contains("session-token-at-least-24-chars") && !diskJson.Contains("device-token-at-least-24-chars"), "settings.json encrypts both tokens via DPAPI");
+
+    var reqLine = await workerBridge.HandleLineAsync("""{"jsonrpc":"2.0","id":11,"method":"account.request","params":{"path":"/v1/accounts/public","body":{"fields":["music.title"],"expected_revision":3}}}""");
+    var reqJson = System.Text.Json.Nodes.JsonNode.Parse(reqLine)!.AsObject();
+    Check(reqJson["result"]?["ok"]?.GetValue<bool>() == true && seenAuthHeader == "Bearer session-token-at-least-24-chars" && seenAccountHeader == "alice", "worker account.request uses DPAPI-decrypted AccountSession");
+
+    var logoutLine = await workerBridge.HandleLineAsync("""{"jsonrpc":"2.0","id":12,"method":"account.logout","params":{}}""");
+    var logoutJson = System.Text.Json.Nodes.JsonNode.Parse(logoutLine)!.AsObject();
+    Check(logoutJson["result"]?["state"]?["has_account_session"]?.GetValue<bool>() == false && logoutJson["result"]?["state"]?["connected"]?.GetValue<bool>() == true, "worker account.logout clears management session without disconnecting device");
+
+    // 14. HTTP 409 & 401 status propagation + autostart Worker path guard
+    Check(StateOfMe.Worker.WorkerServer.ResolveAutoStartPath(@"C:\Program Files\StateOfMe\StateOfMe.Worker.exe") == null, "autostart guard rejects StateOfMe.Worker.exe");
+    Check(StateOfMe.Worker.WorkerServer.ResolveAutoStartPath(@"C:\Program Files\StateOfMe\StateOfMe.exe") == @"C:\Program Files\StateOfMe\StateOfMe.exe", "autostart preserves StateOfMe.exe");
+
+    var statusTestSettings = new Settings
+    {
+        Endpoint = "https://status.example.test",
+        NativeEndpoint = "https://status.example.test",
+        NativeAccount = "alice",
+        AccountSessionExpiresAt = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds()
+    };
+    statusTestSettings.AccountSession = "session-token-at-least-24-chars";
+    var nextMockStatus = System.Net.HttpStatusCode.Conflict;
+    var nextMockBody = "{\"detail\":\"scope revision mismatch\"}";
+    using var statusBridge = new StateOfMe.Worker.WorkerServer(statusTestSettings, () => new TestAccountHandlerWithRequest(_ =>
+        new System.Net.Http.HttpResponseMessage(nextMockStatus) { Content = new System.Net.Http.StringContent(nextMockBody) }));
+
+    var conflictLine = await statusBridge.HandleLineAsync("""{"jsonrpc":"2.0","id":13,"method":"account.request","params":{"path":"/v1/accounts/public","body":{"fields":[],"expected_revision":1}}}""");
+    var conflictJson = System.Text.Json.Nodes.JsonNode.Parse(conflictLine)!.AsObject();
+    Check(conflictJson["error"]?["code"]?.GetValue<int>() == -32000 &&
+          conflictJson["error"]?["data"]?["type"]?.ToString() == "http_error" &&
+          conflictJson["error"]?["data"]?["status"]?.GetValue<int>() == 409,
+        "worker propagates HTTP 409 status in error.data.status");
+
+    nextMockStatus = System.Net.HttpStatusCode.Unauthorized;
+    nextMockBody = "{\"detail\":\"session expired\"}";
+    var unauthLine = await statusBridge.HandleLineAsync("""{"jsonrpc":"2.0","id":14,"method":"account.me","params":{}}""");
+    var unauthJson = System.Text.Json.Nodes.JsonNode.Parse(unauthLine)!.AsObject();
+    Check(unauthJson["error"]?["code"]?.GetValue<int>() == -32000 &&
+          unauthJson["error"]?["data"]?["type"]?.ToString() == "http_error" &&
+          unauthJson["error"]?["data"]?["status"]?.GetValue<int>() == 401 &&
+          statusTestSettings.AccountSession == "",
+        "worker propagates HTTP 401 status and clears expired AccountSession");
+
+    Console.WriteLine("Worker DPAPI + AccountApi bridge round-trip tests passed");
+}
+finally
+{
+    Environment.SetEnvironmentVariable("SOM_STATE_DIR", prevStateDir);
+    try { Directory.Delete(tempStateDir, true); } catch { }
+}
+
 sealed class TestAccountHandler(Func<System.Net.Http.HttpResponseMessage> response) : System.Net.Http.HttpMessageHandler
 {
     protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(response());
+}
+
+sealed class TestAccountHandlerWithRequest(Func<System.Net.Http.HttpRequestMessage, System.Net.Http.HttpResponseMessage> response) : System.Net.Http.HttpMessageHandler
+{
+    protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(response(request));
 }

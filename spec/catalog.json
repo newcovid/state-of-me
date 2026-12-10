@@ -1,0 +1,2092 @@
+{
+  "schema_version": 1,
+  "groups": [
+    {
+      "id": "device_label",
+      "label": "设备名称",
+      "order": 10
+    },
+    {
+      "id": "app",
+      "label": "应用",
+      "order": 20
+    },
+    {
+      "id": "app_details",
+      "label": "应用详情",
+      "order": 30
+    },
+    {
+      "id": "music",
+      "label": "音乐与媒体",
+      "order": 40
+    },
+    {
+      "id": "device_state",
+      "label": "设备与电源",
+      "order": 50
+    },
+    {
+      "id": "network",
+      "label": "网络",
+      "order": 60
+    },
+    {
+      "id": "audio",
+      "label": "声音",
+      "order": 70
+    },
+    {
+      "id": "resources",
+      "label": "系统资源",
+      "order": 80
+    },
+    {
+      "id": "collector_health",
+      "label": "采集诊断",
+      "order": 90
+    },
+    {
+      "id": "presence",
+      "label": "活跃状态",
+      "order": 100
+    },
+    {
+      "id": "manual_status",
+      "label": "手动状态",
+      "order": 110
+    },
+    {
+      "id": "display",
+      "label": "显示环境",
+      "order": 120
+    },
+    {
+      "id": "usage_summary_local",
+      "label": "WhatPulse 本机累计与采样",
+      "order": 130,
+      "category": "usage_summary",
+      "category_label": "WhatPulse 统计"
+    },
+    {
+      "id": "usage_summary_account",
+      "label": "WhatPulse 账号累计与排名",
+      "order": 140,
+      "category": "usage_summary",
+      "category_label": "WhatPulse 统计"
+    },
+    {
+      "id": "usage_summary_realtime",
+      "label": "WhatPulse 实时速率",
+      "order": 150,
+      "category": "usage_summary",
+      "category_label": "WhatPulse 统计"
+    },
+    {
+      "id": "usage_summary_idle",
+      "label": "WhatPulse 空闲与 Profile",
+      "order": 160,
+      "category": "usage_summary",
+      "category_label": "WhatPulse 统计"
+    },
+    {
+      "id": "usage_history",
+      "label": "手机历史统计",
+      "order": 170
+    }
+  ],
+  "fields": [
+    {
+      "key": "device_label",
+      "group": "device_label",
+      "label": "设备名称",
+      "description": "设备名称可能包含个人姓名；关闭时显示通用设备编号。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "sensitive",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "app",
+      "group": "app",
+      "label": "前台应用标识",
+      "description": "应用包名或进程标识。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "app_details.label",
+      "group": "app_details",
+      "label": "应用名称",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "app_details.active_for_ms",
+      "group": "app_details",
+      "label": "当前前台片段时长",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "ms",
+      "format": "duration_ms",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "app_details.foreground",
+      "group": "app_details",
+      "label": "是否前台窗口",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "app_details.input_idle",
+      "group": "app_details",
+      "label": "是否缺少近期输入",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "app_details.z_order",
+      "group": "app_details",
+      "label": "窗口层级",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "integer",
+      "privacy_tier": "diagnostic",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "app_details.always_on_top",
+      "group": "app_details",
+      "label": "窗口置顶",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "app_details.maximized",
+      "group": "app_details",
+      "label": "窗口最大化",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "app_details.fullscreen",
+      "group": "app_details",
+      "label": "全屏状态",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "music.media_kind",
+      "group": "music",
+      "label": "媒体类型",
+      "description": "仅播放中展示；附带播放状态，进度附带其准确性。",
+      "unit": "",
+      "format": "enum",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "music.title",
+      "group": "music",
+      "label": "媒体标题",
+      "description": "仅播放中展示；附带播放状态，进度附带其准确性。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "music.artist",
+      "group": "music",
+      "label": "歌手或作者",
+      "description": "仅播放中展示；附带播放状态，进度附带其准确性。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "music.album",
+      "group": "music",
+      "label": "专辑",
+      "description": "仅播放中展示；附带播放状态，进度附带其准确性。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "music.player",
+      "group": "music",
+      "label": "播放器标识",
+      "description": "仅播放中展示；附带播放状态，进度附带其准确性。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "music.position_ms",
+      "group": "music",
+      "label": "播放进度",
+      "description": "仅播放中展示；附带播放状态，进度附带其准确性。",
+      "unit": "ms",
+      "format": "duration_ms",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "music.duration_ms",
+      "group": "music",
+      "label": "媒体时长",
+      "description": "仅播放中展示；附带播放状态，进度附带其准确性。",
+      "unit": "ms",
+      "format": "duration_ms",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "music.playback_rate",
+      "group": "music",
+      "label": "播放速率",
+      "description": "仅播放中展示；附带播放状态，进度附带其准确性。",
+      "unit": "x",
+      "format": "number",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "music.track_id",
+      "group": "music",
+      "label": "曲目标识",
+      "description": "仅播放中展示；附带播放状态，进度附带其准确性。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "music.lyric_window",
+      "group": "music",
+      "label": "歌词时间窗口",
+      "description": "仅播放中展示；附带播放状态，进度附带其准确性。",
+      "unit": "",
+      "format": "object",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "music.lyric",
+      "group": "music",
+      "label": "当前歌词",
+      "description": "仅播放中展示；附带播放状态，进度附带其准确性。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "music.lyric_status",
+      "group": "music",
+      "label": "歌词匹配状态",
+      "description": "仅播放中展示；附带播放状态，进度附带其准确性。",
+      "unit": "",
+      "format": "enum",
+      "privacy_tier": "diagnostic",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "device_state.battery_present",
+      "group": "device_state",
+      "label": "是否有电池",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "device_state.ac_connected",
+      "group": "device_state",
+      "label": "外接电源",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "device_state.battery_percent",
+      "group": "device_state",
+      "label": "电量",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "%",
+      "format": "percent",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "device_state.charging",
+      "group": "device_state",
+      "label": "充电状态",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "device_state.screen_on",
+      "group": "device_state",
+      "label": "屏幕交互状态",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "device_state.locked",
+      "group": "device_state",
+      "label": "锁屏状态",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "device_state.power_save",
+      "group": "device_state",
+      "label": "省电模式",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "device_state.battery_temperature_c",
+      "group": "device_state",
+      "label": "电池温度",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "°C",
+      "format": "temperature_c",
+      "privacy_tier": "diagnostic",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "device_state.battery_voltage_mv",
+      "group": "device_state",
+      "label": "电池电压",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "mV",
+      "format": "voltage_mv",
+      "privacy_tier": "diagnostic",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "device_state.charge_source",
+      "group": "device_state",
+      "label": "充电来源",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "enum",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "device_state.battery_health",
+      "group": "device_state",
+      "label": "电池健康状态",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "enum",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "network.connected",
+      "group": "network",
+      "label": "网络连接",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "network.validated",
+      "group": "network",
+      "label": "系统联网验证",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "network.metered",
+      "group": "network",
+      "label": "计费网络",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "network.transports",
+      "group": "network",
+      "label": "网络类型",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "list",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "audio.default_output_form",
+      "group": "audio",
+      "label": "默认音频输出类型",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "enum",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "audio.active_output_sessions",
+      "group": "audio",
+      "label": "活跃音频会话数",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "个",
+      "format": "integer",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "audio.music_volume_percent",
+      "group": "audio",
+      "label": "媒体音量",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "%",
+      "format": "percent",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "audio.media_muted",
+      "group": "audio",
+      "label": "媒体静音",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "audio.ringer_mode",
+      "group": "audio",
+      "label": "响铃模式",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "enum",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "audio.interruption_filter",
+      "group": "audio",
+      "label": "免打扰模式",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "enum",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "audio.connected_output_types",
+      "group": "audio",
+      "label": "已连接音频设备类型",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "list",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "resources.available_memory_mib",
+      "group": "resources",
+      "label": "可用内存",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "MiB",
+      "format": "mib",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "resources.total_memory_mib",
+      "group": "resources",
+      "label": "总内存",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "MiB",
+      "format": "mib",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "resources.low_memory",
+      "group": "resources",
+      "label": "低内存状态",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "resources.available_storage_mib",
+      "group": "resources",
+      "label": "可用存储",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "MiB",
+      "format": "mib",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "resources.total_storage_mib",
+      "group": "resources",
+      "label": "总存储",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "MiB",
+      "format": "mib",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "resources.cpu_percent",
+      "group": "resources",
+      "label": "CPU 使用率",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "%",
+      "format": "percent",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "resources.thermal_status",
+      "group": "resources",
+      "label": "系统热状态",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "integer",
+      "privacy_tier": "diagnostic",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "collector_health.version",
+      "group": "collector_health",
+      "label": "采集器版本",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "diagnostic",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "collector_health.sdk",
+      "group": "collector_health",
+      "label": "Android SDK 版本",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "integer",
+      "privacy_tier": "diagnostic",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "collector_health.notification_access",
+      "group": "collector_health",
+      "label": "通知访问授权状态",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "diagnostic",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "collector_health.usage_access",
+      "group": "collector_health",
+      "label": "使用情况授权状态",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "diagnostic",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "collector_health.music_directory_access",
+      "group": "collector_health",
+      "label": "音乐目录授权状态",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "diagnostic",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "collector_health.battery_optimization_exempt",
+      "group": "collector_health",
+      "label": "电池优化豁免状态",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "diagnostic",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "presence.state",
+      "group": "presence",
+      "label": "活跃状态",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "enum",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "presence.idle_seconds",
+      "group": "presence",
+      "label": "缺少输入时长",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "s",
+      "format": "duration_s",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "manual_status.text",
+      "group": "manual_status",
+      "label": "手动状态文字",
+      "description": "附带状态有效期。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "display.monitor_count",
+      "group": "display",
+      "label": "显示器数量",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "个",
+      "format": "integer",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "display.remote_session",
+      "group": "display",
+      "label": "远程会话",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "display.fullscreen",
+      "group": "display",
+      "label": "全屏状态",
+      "description": "仅展示设备已采集并上传的内容。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.source",
+      "group": "usage_summary_local",
+      "label": "统计来源",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.scope",
+      "group": "usage_summary_local",
+      "label": "统计范围",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.sampled_at",
+      "group": "usage_summary_local",
+      "label": "统计采样时间",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "s",
+      "format": "timestamp",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.keys",
+      "group": "usage_summary_local",
+      "label": "按键次数",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "次",
+      "format": "integer",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.clicks",
+      "group": "usage_summary_local",
+      "label": "点击次数",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "次",
+      "format": "integer",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.scrolls",
+      "group": "usage_summary_local",
+      "label": "滚动次数",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "次",
+      "format": "integer",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.download",
+      "group": "usage_summary_local",
+      "label": "下载字节数",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "bytes",
+      "format": "bytes",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.upload",
+      "group": "usage_summary_local",
+      "label": "上传字节数",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "bytes",
+      "format": "bytes",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.uptime",
+      "group": "usage_summary_local",
+      "label": "运行时长",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "s",
+      "format": "duration_s",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.keys_per_second",
+      "group": "usage_summary_local",
+      "label": "每秒按键",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "/s",
+      "format": "rate",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.clicks_per_second",
+      "group": "usage_summary_local",
+      "label": "每秒点击",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "/s",
+      "format": "rate",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.download_bytes_per_second",
+      "group": "usage_summary_local",
+      "label": "下载速率",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "bytes/s",
+      "format": "rate",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.upload_bytes_per_second",
+      "group": "usage_summary_local",
+      "label": "上传速率",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "bytes/s",
+      "format": "rate",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.sample_seconds",
+      "group": "usage_summary_local",
+      "label": "速率采样窗口",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "s",
+      "format": "duration_s",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.words",
+      "group": "usage_summary_local",
+      "label": "未 Pulse 词数",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "词",
+      "format": "integer",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.distance_inches",
+      "group": "usage_summary_local",
+      "label": "未 Pulse 鼠标移动距离（英寸）",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "in",
+      "format": "number",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.keys_formatted",
+      "group": "usage_summary_local",
+      "label": "未 Pulse 按键次数（格式化）",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_keys_formatted",
+      "group": "usage_summary_account",
+      "label": "账号累计按键次数（格式化）",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_keys",
+      "group": "usage_summary_account",
+      "label": "账号累计按键次数",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "次",
+      "format": "integer",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.clicks_formatted",
+      "group": "usage_summary_local",
+      "label": "未 Pulse 点击次数（格式化）",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_clicks_formatted",
+      "group": "usage_summary_account",
+      "label": "账号累计点击次数（格式化）",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_clicks",
+      "group": "usage_summary_account",
+      "label": "账号累计点击次数",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "次",
+      "format": "integer",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.scrolls_formatted",
+      "group": "usage_summary_local",
+      "label": "未 Pulse 滚动次数（格式化）",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_scrolls_formatted",
+      "group": "usage_summary_account",
+      "label": "账号累计滚动次数（格式化）",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_scrolls",
+      "group": "usage_summary_account",
+      "label": "账号累计滚动次数",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "次",
+      "format": "integer",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.words_formatted",
+      "group": "usage_summary_local",
+      "label": "未 Pulse 词数（格式化）",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_words_formatted",
+      "group": "usage_summary_account",
+      "label": "账号累计词数（格式化）",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_words",
+      "group": "usage_summary_account",
+      "label": "账号累计词数",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "词",
+      "format": "integer",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.download_formatted",
+      "group": "usage_summary_local",
+      "label": "未 Pulse 下载流量（格式化）",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_download_formatted",
+      "group": "usage_summary_account",
+      "label": "账号累计下载流量（格式化）",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_download_mb",
+      "group": "usage_summary_account",
+      "label": "账号累计下载流量（MB，原接口单位）",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "MB",
+      "format": "number",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.upload_formatted",
+      "group": "usage_summary_local",
+      "label": "未 Pulse 上传流量（格式化）",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_upload_formatted",
+      "group": "usage_summary_account",
+      "label": "账号累计上传流量（格式化）",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_upload_mb",
+      "group": "usage_summary_account",
+      "label": "账号累计上传流量（MB，原接口单位）",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "MB",
+      "format": "number",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.uptime_formatted",
+      "group": "usage_summary_local",
+      "label": "未 Pulse 运行秒数（格式化）",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_uptime_formatted",
+      "group": "usage_summary_account",
+      "label": "账号累计运行秒数（格式化）",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_uptime",
+      "group": "usage_summary_account",
+      "label": "账号累计运行秒数",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "s",
+      "format": "duration_s",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.distance_formatted",
+      "group": "usage_summary_local",
+      "label": "未 Pulse 鼠标移动距离（格式化）",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_distance_formatted",
+      "group": "usage_summary_account",
+      "label": "账号累计鼠标移动距离（格式化）",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_distance_miles",
+      "group": "usage_summary_account",
+      "label": "账号累计鼠标移动距离（英里）",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "mi",
+      "format": "number",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_rank_words",
+      "group": "usage_summary_account",
+      "label": "账号词数排名",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "integer",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_rank_words_formatted",
+      "group": "usage_summary_account",
+      "label": "账号词数排名（格式化）",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_rank_keys",
+      "group": "usage_summary_account",
+      "label": "账号按键次数排名",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "integer",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_rank_keys_formatted",
+      "group": "usage_summary_account",
+      "label": "账号按键次数排名（格式化）",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_rank_clicks",
+      "group": "usage_summary_account",
+      "label": "账号点击次数排名",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "integer",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_rank_clicks_formatted",
+      "group": "usage_summary_account",
+      "label": "账号点击次数排名（格式化）",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_rank_scrolls",
+      "group": "usage_summary_account",
+      "label": "账号滚动次数排名",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "integer",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_rank_scrolls_formatted",
+      "group": "usage_summary_account",
+      "label": "账号滚动次数排名（格式化）",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_rank_distance",
+      "group": "usage_summary_account",
+      "label": "账号鼠标移动距离排名",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "integer",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_rank_distance_formatted",
+      "group": "usage_summary_account",
+      "label": "账号鼠标移动距离排名（格式化）",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_rank_download",
+      "group": "usage_summary_account",
+      "label": "账号下载流量排名",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "integer",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_rank_download_formatted",
+      "group": "usage_summary_account",
+      "label": "账号下载流量排名（格式化）",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_rank_upload",
+      "group": "usage_summary_account",
+      "label": "账号上传流量排名",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "integer",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_rank_upload_formatted",
+      "group": "usage_summary_account",
+      "label": "账号上传流量排名（格式化）",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_rank_uptime",
+      "group": "usage_summary_account",
+      "label": "账号运行秒数排名",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "integer",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.account_rank_uptime_formatted",
+      "group": "usage_summary_account",
+      "label": "账号运行秒数排名（格式化）",
+      "description": "账号总量及排名随 Pulse 更新，可能包含其他电脑；不是当前电脑或指定日期范围。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.realtime_keys",
+      "group": "usage_summary_realtime",
+      "label": "WhatPulse 实时按键次数／秒（原接口文本）",
+      "description": "WhatPulse 原始实时格式，保留本地化数值与单位；不是约 20 秒差值速率。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.realtime_clicks",
+      "group": "usage_summary_realtime",
+      "label": "WhatPulse 实时点击次数／秒（原接口文本）",
+      "description": "WhatPulse 原始实时格式，保留本地化数值与单位；不是约 20 秒差值速率。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.realtime_download",
+      "group": "usage_summary_realtime",
+      "label": "WhatPulse 实时下载流量速率（原接口文本）",
+      "description": "WhatPulse 原始实时格式，保留本地化数值与单位；不是约 20 秒差值速率。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.realtime_upload",
+      "group": "usage_summary_realtime",
+      "label": "WhatPulse 实时上传流量速率（原接口文本）",
+      "description": "WhatPulse 原始实时格式，保留本地化数值与单位；不是约 20 秒差值速率。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.whatpulse_idle_seconds",
+      "group": "usage_summary_idle",
+      "label": "WhatPulse 缺少输入秒数",
+      "description": "Profile 名称和时间可能反映个人习惯；最近输入时间使用 WhatPulse 本地时间且可能没有时区。",
+      "unit": "s",
+      "format": "duration_s",
+      "privacy_tier": "sensitive",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.whatpulse_last_input",
+      "group": "usage_summary_idle",
+      "label": "WhatPulse 最近输入时间（本地时间）",
+      "description": "Profile 名称和时间可能反映个人习惯；最近输入时间使用 WhatPulse 本地时间且可能没有时区。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "sensitive",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.profiles",
+      "group": "usage_summary_idle",
+      "label": "WhatPulse Profile 列表",
+      "description": "Profile 名称和时间可能反映个人习惯；最近输入时间使用 WhatPulse 本地时间且可能没有时区。",
+      "unit": "",
+      "format": "profiles",
+      "privacy_tier": "sensitive",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.profiles_truncated",
+      "group": "usage_summary_idle",
+      "label": "Profile 列表已截断",
+      "description": "Profile 名称和时间可能反映个人习惯；最近输入时间使用 WhatPulse 本地时间且可能没有时区。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "diagnostic",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_summary.metrics",
+      "group": "usage_summary_local",
+      "label": "WhatPulse 扩展指标",
+      "description": "本机自上次 Pulse 后累计，或相邻采样平均速率；不是今日统计。",
+      "unit": "",
+      "format": "object",
+      "privacy_tier": "standard",
+      "platforms": [
+        "windows"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_history.summary",
+      "group": "usage_history",
+      "label": "屏幕与解锁汇总",
+      "description": "最近 30 天每日屏幕时长、解锁次数；会反映日常使用习惯。",
+      "unit": "",
+      "format": "object",
+      "privacy_tier": "sensitive",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_history.apps",
+      "group": "usage_history",
+      "label": "历史应用排行",
+      "description": "最近 30 天允许分享的应用名称、包名、使用时长和次数。",
+      "unit": "",
+      "format": "list",
+      "privacy_tier": "sensitive",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "usage_history.hourly",
+      "group": "usage_history",
+      "label": "每小时屏幕分布",
+      "description": "最近 30 天的小时分布，会反映作息。",
+      "unit": "",
+      "format": "list",
+      "privacy_tier": "sensitive",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": true
+    },
+    {
+      "key": "music.playing",
+      "group": "music",
+      "label": "正在播放",
+      "description": "媒体是否处于活跃播放状态。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": false
+    },
+    {
+      "key": "music.playback_status",
+      "group": "music",
+      "label": "播放状态",
+      "description": "播放器上报的播放状态枚举。",
+      "unit": "",
+      "format": "enum",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": false
+    },
+    {
+      "key": "music.position_known",
+      "group": "music",
+      "label": "进度可用性",
+      "description": "播放器是否提供可信进度。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "diagnostic",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": false
+    },
+    {
+      "key": "manual_status.expires_at",
+      "group": "manual_status",
+      "label": "手动状态有效期",
+      "description": "手动状态失效时间。",
+      "unit": "s",
+      "format": "timestamp",
+      "privacy_tier": "standard",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "scope_eligible": false
+    },
+    {
+      "key": "usage_history.date",
+      "group": "usage_history",
+      "label": "日期",
+      "description": "统计所属日期。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "sensitive",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": false
+    },
+    {
+      "key": "usage_history.known_ms",
+      "group": "usage_history",
+      "label": "已观测时长",
+      "description": "当日已覆盖统计的观测时长。",
+      "unit": "ms",
+      "format": "duration_ms",
+      "privacy_tier": "sensitive",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": false
+    },
+    {
+      "key": "usage_history.screen_ms",
+      "group": "usage_history",
+      "label": "屏幕使用时长",
+      "description": "当日屏幕亮起交互时长。",
+      "unit": "ms",
+      "format": "duration_ms",
+      "privacy_tier": "sensitive",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": false
+    },
+    {
+      "key": "usage_history.unlocked_ms",
+      "group": "usage_history",
+      "label": "解锁使用时长",
+      "description": "当日设备解锁状态使用时长。",
+      "unit": "ms",
+      "format": "duration_ms",
+      "privacy_tier": "sensitive",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": false
+    },
+    {
+      "key": "usage_history.unlocks",
+      "group": "usage_history",
+      "label": "解锁次数",
+      "description": "当日设备解锁次数。",
+      "unit": "次",
+      "format": "integer",
+      "privacy_tier": "sensitive",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": false
+    },
+    {
+      "key": "usage_history.day.apps",
+      "group": "usage_history",
+      "label": "应用排行",
+      "description": "当日按前台时长排序的应用明细。",
+      "unit": "",
+      "format": "list",
+      "privacy_tier": "sensitive",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": false
+    },
+    {
+      "key": "usage_history.hourly_screen_ms",
+      "group": "usage_history",
+      "label": "每小时屏幕使用",
+      "description": "当日 24 小时逐小时屏幕使用时长。",
+      "unit": "ms",
+      "format": "list",
+      "privacy_tier": "sensitive",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": false
+    },
+    {
+      "key": "usage_history.package",
+      "group": "usage_history",
+      "label": "应用标识",
+      "description": "应用包名标识。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "sensitive",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": false
+    },
+    {
+      "key": "usage_history.foreground_ms",
+      "group": "usage_history",
+      "label": "前台时长",
+      "description": "应用处于前台的累计时长。",
+      "unit": "ms",
+      "format": "duration_ms",
+      "privacy_tier": "sensitive",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": false
+    },
+    {
+      "key": "usage_history.sessions",
+      "group": "usage_history",
+      "label": "前台片段次数",
+      "description": "应用切换至前台的片段次数。",
+      "unit": "次",
+      "format": "integer",
+      "privacy_tier": "sensitive",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": false
+    },
+    {
+      "key": "usage_history.launches",
+      "group": "usage_history",
+      "label": "启动次数",
+      "description": "应用启动次数。",
+      "unit": "次",
+      "format": "integer",
+      "privacy_tier": "sensitive",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": false
+    },
+    {
+      "key": "usage_history.received_at",
+      "group": "usage_history",
+      "label": "接收时间",
+      "description": "服务端接收历史统计的时间。",
+      "unit": "s",
+      "format": "timestamp",
+      "privacy_tier": "sensitive",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": false
+    },
+    {
+      "key": "usage_history.timezone",
+      "group": "usage_history",
+      "label": "时区",
+      "description": "设备上报历史统计使用的时区。",
+      "unit": "",
+      "format": "string",
+      "privacy_tier": "sensitive",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": false
+    },
+    {
+      "key": "usage_history.first_event_at",
+      "group": "usage_history",
+      "label": "最早记录",
+      "description": "历史统计包含的最早事件时间。",
+      "unit": "s",
+      "format": "timestamp",
+      "privacy_tier": "sensitive",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": false
+    },
+    {
+      "key": "usage_history.apps_truncated",
+      "group": "usage_history",
+      "label": "应用列表已截断",
+      "description": "当日应用列表是否因上限而截断。",
+      "unit": "",
+      "format": "boolean",
+      "privacy_tier": "sensitive",
+      "platforms": [
+        "android"
+      ],
+      "scope_eligible": false
+    }
+  ]
+}

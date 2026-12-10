@@ -1,13 +1,9 @@
 param([string]$OutputDirectory="")
 $ErrorActionPreference='Stop'
 $repoRoot=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-if(-not $OutputDirectory){$OutputDirectory=Join-Path $repoRoot 'dist/windows-0.17.1'}
+if(-not $OutputDirectory){$OutputDirectory=Join-Path $repoRoot 'dist/windows-0.18.0'}
 dotnet publish $PSScriptRoot -c Release -r win-x64 --self-contained true -o $OutputDirectory
 if($LASTEXITCODE -ne 0){throw 'Desktop publish failed'}
-$compiler=Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-& $compiler /nologo /target:winexe /reference:System.Windows.Forms.dll ("/out:"+(Join-Path $OutputDirectory 'StateOfMeLauncher.exe')) (Join-Path $PSScriptRoot '../windows-launcher/Launcher.cs')
-if($LASTEXITCODE -ne 0){throw 'Compatibility launcher build failed'}
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install.ps1') -Destination $OutputDirectory
 $licenseDir=Join-Path $OutputDirectory 'licenses'
 New-Item -ItemType Directory -Path $licenseDir -Force | Out-Null
 $cacheLine=dotnet nuget locals global-packages --list

@@ -1,0 +1,3 @@
+httpx>=0.27
+# Optional local Chromium fallback when AstrBot html_render is unavailable:
+# playwright>=1.48

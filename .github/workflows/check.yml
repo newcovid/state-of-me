@@ -3,6 +3,43 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install -r server/requirements.txt httpx
+      - run: python -m unittest server.test_app server.test_accounts server.test_bootstrap server.test_usage server.test_sse server.test_rate_limit integrations.astrbot.test_identity integrations.astrbot.test_adapter integrations.astrbot.test_tool_allowlist integrations.astrbot.test_card_renderer -v
+      - run: python scripts/check_versions.py
+      - run: python scripts/check_contracts.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+      - working-directory: web
+        run: |
+          npm ci
+          npm run check
+          npm run build
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - run: node server/test_playback.cjs && node server/test_widget.cjs && node server/test_account_ui.cjs
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet build clients/windows-core -c Release
+      - run: dotnet build clients/windows-worker -c Release
+      - run: dotnet build clients/windows -c Release
+      - run: dotnet run --project tests/windows -c Release
+
   android:
     runs-on: ubuntu-latest
     steps:
@@ -16,46 +53,51 @@ jobs:
           packages: platform-tools
           log-accepted-android-sdk-licenses: false
       - run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
-      - run: bash clients/android/gradlew -p clients/android assembleDebug lintDebug --console=plain
-  contracts:
-    runs-on: ubuntu-latest
+      - run: bash clients/android/gradlew -p clients/android :collector:testDebugUnitTest :collector:lintDebug assembleDebug --console=plain
+
+  flutter:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-      - run: pip install -r server/requirements.txt httpx
-      - run: python -m unittest server.test_app server.test_accounts server.test_bootstrap server.test_usage integrations.astrbot.test_identity integrations.astrbot.test_adapter integrations.astrbot.test_tool_allowlist -v
-      - run: node server/test_playback.cjs
-      - run: node server/test_widget.cjs
-      - run: node server/test_account_ui.cjs
       - uses: actions/setup-java@v4
+        if: matrix.os == 'ubuntu-latest'
         with:
           distribution: temurin
           java-version: '21'
-      - run: |
-          mkdir -p /tmp/lyrics-test
-          javac -encoding UTF-8 -d /tmp/lyrics-test clients/android/src/io/github/stateofme/Lyrics.java clients/android/tests/LyricsTest.java
-          java -cp /tmp/lyrics-test LyricsTest
-          javac -d /tmp/lyrics-test clients/android/src/io/github/stateofme/UpdateTiming.java clients/android/tests/UpdateTimingTest.java
-          java -cp /tmp/lyrics-test UpdateTimingTest
-          javac -d /tmp/lyrics-test clients/android/src/io/github/stateofme/UsageLedger.java clients/android/tests/UsageLedgerTest.java
-          java -cp /tmp/lyrics-test UsageLedgerTest
-          javac -d /tmp/lyrics-test clients/android/src/io/github/stateofme/PublishPolicy.java clients/android/tests/PublishPolicyTest.java
-          java -cp /tmp/lyrics-test PublishPolicyTest
-          javac -encoding UTF-8 -d /tmp/lyrics-test clients/android/src/io/github/stateofme/AppFilter.java clients/android/tests/AppFilterTest.java
-          java -cp /tmp/lyrics-test AppFilterTest
-          javac -encoding UTF-8 -d /tmp/lyrics-test clients/android/src/io/github/stateofme/EmbeddedLyrics.java clients/android/src/io/github/stateofme/TrackMatch.java clients/android/src/io/github/stateofme/Lyrics.java clients/android/tests/EmbeddedLyricsTest.java
-          java -cp /tmp/lyrics-test EmbeddedLyricsTest
-  windows:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - if: matrix.os == 'ubuntu-latest'
+        run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
       - uses: actions/setup-dotnet@v4
+        if: matrix.os == 'windows-latest'
         with:
           dotnet-version: '8.0.x'
-      - run: dotnet build clients/windows -c Release
-      - run: dotnet run --project tests/windows -c Release
+      - if: matrix.os == 'windows-latest'
+        run: dotnet publish clients/windows-worker -c Release -r win-x64 --self-contained true
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: 'stable'
+          cache: true
+      - working-directory: clients/flutter
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+      - if: matrix.os == 'ubuntu-latest'
+        working-directory: clients/flutter
+        run: flutter build apk --debug
+      - if: matrix.os == 'windows-latest'
+        working-directory: clients/flutter
+        run: flutter build windows --release
+
   clean-install:
     runs-on: ubuntu-latest
     steps:
