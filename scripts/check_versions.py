@@ -14,7 +14,7 @@ def parse_version_code(version: str) -> int:
     if not match:
         raise ValueError(f"Unsupported VERSION format: {version!r}")
     major, minor, patch = (int(x) for x in match.groups())
-    if major == 0 and patch == 0:
+    if major == 0 and minor <= 18 and patch == 0:
         return minor
     return major * 10000 + minor * 100 + patch
 

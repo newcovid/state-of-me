@@ -92,7 +92,7 @@ class MockCollectorBridge implements CollectorBridge {
            const ServerInfo(
              registration: true,
              groups: ['10001', '10002'],
-             version: '0.18.0',
+             version: '0.18.1',
              sse: true,
            ),
        _usageHistory =

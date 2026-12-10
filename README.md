@@ -2,7 +2,7 @@
 
 自托管的个人实时状态发布工具。免 Root Android + Windows → 独立 HTTP API → 网页 / AstrBot。
 
-**客户端 0.18.0 / 服务端 0.18.0**：单一契约源（`spec/`）、模块化 FastAPI + SQLite + SSE 实时推送、Vite + TypeScript 统一蓝灰网页与 Halo 挂件、AstrBot AI 上下文 FlClash 图卡、Flutter 统一 UI 壳（Windows + Android 原生采集引擎）、Windows InnoSetup 安装包与自动更新，以及 Android 正式签名与 R8 缩包发布流水线。
+**客户端 0.18.1 / 服务端 0.18.1**：单一契约源（`spec/`）、模块化 FastAPI + SQLite + SSE 实时推送、Vite + TypeScript 统一蓝灰网页与 Halo 挂件、AstrBot AI 上下文 FlClash 图卡、Flutter 统一 UI 壳（Windows + Android 原生采集引擎）、Windows InnoSetup 安装包与自动更新，以及 Android 正式签名与 R8 缩包发布流水线。
 
 ## 能力
 

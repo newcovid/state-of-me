@@ -83,6 +83,120 @@ void main() {
       expect(androidSnap.audioSummary, contains('振动'));
       expect(androidSnap.cpuPercent, isNull);
       expect(androidSnap.memoryPercent, closeTo(75.0, 0.01));
+
+      // Desktop without battery + redundant 'other' transport
+      final desktopNoBattery = PreviewSnapshot.fromJson({
+        'hidden': false,
+        'app': 'QQ',
+        'device_state': {
+          'battery_present': false,
+          'battery_percent': 0,
+          'ac_connected': true,
+          'charging': false,
+        },
+        'network': {
+          'connected': true,
+          'validated': true,
+          'metered': false,
+          'transports': ['other', 'ethernet'],
+        },
+      });
+      expect(desktopNoBattery.batteryPresent, isFalse);
+      expect(desktopNoBattery.networkSummary, '以太网');
+
+      final otherOnlyNet = PreviewSnapshot.fromJson({
+        'hidden': false,
+        'network': {
+          'connected': true,
+          'validated': true,
+          'metered': false,
+          'transports': ['other'],
+        },
+      });
+      expect(otherOnlyNet.networkSummary, '其他网络');
+    });
+
+    testWidgets('OverviewPage desktop Bento renders AC power for battery-less PC', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final snap = PreviewSnapshot.fromJson({
+        'hidden': false,
+        'app': 'QQ',
+        'device_state': {
+          'battery_present': false,
+          'battery_percent': 0,
+          'ac_connected': true,
+          'charging': false,
+        },
+        'network': {
+          'connected': true,
+          'validated': true,
+          'metered': false,
+          'transports': ['other', 'ethernet'],
+        },
+        'resources': {
+          'cpu_percent': 13.0,
+          'available_memory_mib': 8960,
+          'total_memory_mib': 16000,
+        },
+        'usage_summary': {
+          'keys': 2051,
+          'clicks': 989,
+          'keys_per_second': 0.0,
+          'clicks_per_second': 0.0,
+        },
+      });
+
+      final bridge = MockCollectorBridge(
+        isDesktop: true,
+        initialState: CollectorState(
+          status: '已同步 16:37:17',
+          enabled: true,
+          connected: true,
+          account: '280310454',
+          endpoint: 'https://mchaut.top/presence',
+          previewFresh: true,
+          preview: snap,
+        ),
+      );
+      addTearDown(bridge.dispose);
+      final store = AccountStore(
+        bridge: bridge,
+        scopeEditor: ScopeEditorStore(),
+      );
+      addTearDown(store.dispose);
+      await store.initialize();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: FlClashTheme.build(
+            mode: ThemeModeOption.pureBlack,
+            preset: SeedPreset.indigoSlate,
+          ),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: OverviewPage(
+                store: store,
+                onOpenSettings: () {},
+                onOpenCollection: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('外接电源'), findsOneWidget);
+      expect(find.text('无电池 · 桌面供电'), findsOneWidget);
+      expect(find.text('0%'), findsNothing);
+      expect(find.text('以太网'), findsOneWidget);
+      expect(find.text('本机采集范围'), findsOneWidget);
+      expect(find.text('2051 次'), findsOneWidget);
+      expect(find.text('989 次'), findsOneWidget);
     });
 
     testWidgets('OverviewPage renders real catalog metrics and advances playing progress', (

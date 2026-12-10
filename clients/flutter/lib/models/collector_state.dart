@@ -367,6 +367,7 @@ class PreviewSnapshot {
     this.appLabel = '',
     this.activeForMs = 0,
     this.music,
+    this.batteryPresent,
     this.batteryPercent,
     this.charging,
     this.acConnected,
@@ -386,6 +387,7 @@ class PreviewSnapshot {
   final String appLabel;
   final int activeForMs;
   final MusicPreview? music;
+  final bool? batteryPresent;
   final int? batteryPercent;
   final bool? charging;
   final bool? acConnected;
@@ -434,7 +436,9 @@ class PreviewSnapshot {
     final transports = _stringList(networkMap['transports']);
     if (networkMap['connected'] == true) {
       if (transports.isNotEmpty) {
-        netParts.add(transports.map(_transportLabel).join(' / '));
+        final concrete = transports.where((t) => t != 'other').toList();
+        final effective = concrete.isNotEmpty ? concrete : transports;
+        netParts.add(effective.map(_transportLabel).toSet().join(' / '));
       } else {
         netParts.add(networkMap['type']?.toString() ?? '已连接');
       }
@@ -514,6 +518,10 @@ class PreviewSnapshot {
       appLabel: appDetails['label'] as String? ?? '',
       activeForMs: _intVal(appDetails['active_for_ms']),
       music: musicMap == null ? null : MusicPreview.fromJson(musicMap),
+      batteryPresent:
+          deviceMap.containsKey('battery_present')
+              ? _boolVal(deviceMap['battery_present'])
+              : null,
       batteryPercent:
           deviceMap.containsKey('battery_percent')
               ? _intVal(deviceMap['battery_percent'])
@@ -557,6 +565,7 @@ class PreviewSnapshot {
       'ethernet' => '以太网',
       'vpn' => 'VPN',
       'bluetooth' => '蓝牙',
+      'other' => '其他网络',
       _ => raw,
     };
   }
@@ -572,6 +581,7 @@ class PreviewSnapshot {
       'hdmi' => 'HDMI',
       'digital' => '数字输出',
       'line' => '线路输出',
+      'other' => '其他设备',
       _ => raw,
     };
   }

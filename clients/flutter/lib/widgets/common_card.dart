@@ -136,3 +136,103 @@ class CountBadge extends StatelessWidget {
     );
   }
 }
+
+class BentoCell {
+  const BentoCell({required this.child, this.flex = 1});
+
+  final Widget child;
+  final int flex;
+}
+
+/// Equal-height horizontal Bento row: every card stretches to match the tallest cell.
+class BentoRow extends StatelessWidget {
+  const BentoRow({
+    super.key,
+    required this.cells,
+    this.gap = 12,
+  });
+
+  final List<BentoCell> cells;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (cells.isEmpty) return const SizedBox.shrink();
+    if (cells.length == 1) return cells.first.child;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (int i = 0; i < cells.length; i++) ...[
+            if (i > 0) SizedBox(width: gap),
+            Expanded(flex: cells[i].flex, child: cells[i].child),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Elevated mini KPI tile nested inside a larger Bento card.
+class BentoMiniStat extends StatelessWidget {
+  const BentoMiniStat({
+    super.key,
+    required this.label,
+    required this.value,
+    this.icon,
+  });
+
+  final String label;
+  final String value;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = FlClashTheme.of(context);
+    final primary = Theme.of(context).colorScheme.primary;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: tokens.cardSurfaceElevated,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: tokens.border, width: tokens.borderWidth),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Row(
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 13, color: primary),
+                const SizedBox(width: 5),
+              ],
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: tokens.fgMuted,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: tokens.fg,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -100,9 +100,36 @@ void main() {
       expect(find.byType(NavigationBar), findsNothing);
       expect(find.byType(FloatingActionButton), findsNothing);
 
-      // Navigate to Settings and switch to Pure Black
-      await tester.tap(find.text('设置'));
+      // Compact FlClash NavigationRail by default (~74px, never bloated 256px)
+      final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+      expect(rail.extended, isFalse);
+      expect(rail.minWidth, 74);
+      expect(rail.minExtendedWidth, 164);
+      final compactRailSize = tester.getSize(find.byType(NavigationRail));
+      expect(compactRailSize.width, lessThanOrEqualTo(84));
+
+      // Expanding rail stays compact (<= 190px) and toggles cleanly
+      await tester.tap(find.byTooltip('展开导航栏'));
       await tester.pumpAndSettle();
+      final expandedRail = tester.widget<NavigationRail>(
+        find.byType(NavigationRail),
+      );
+      expect(expandedRail.extended, isTrue);
+      expect(
+        tester.getSize(find.byType(NavigationRail)).width,
+        lessThanOrEqualTo(190),
+      );
+      await tester.tap(find.byTooltip('收起导航栏'));
+      await tester.pumpAndSettle();
+
+      // Visit every desktop tab to ensure all BentoRow grids lay out cleanly
+      for (final tab in const ['采集', '分享', '设置']) {
+        await tester.tap(find.text(tab));
+        await tester.pumpAndSettle();
+        expect(find.byType(BentoRow), findsWidgets);
+      }
+
+      // Switch to Pure Black in Settings
       expect(find.text('Pure Black'), findsOneWidget);
       await tester.tap(find.text('Pure Black'));
       await tester.pumpAndSettle();

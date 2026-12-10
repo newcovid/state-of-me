@@ -25,8 +25,8 @@ from . import db as server_db
 
 logger = logging.getLogger(__name__)
 
-APP_VERSION = "0.18.0"
-HEALTH_PAYLOAD = {"ok": True, "version": "0.18.0"}
+APP_VERSION = "0.18.1"
+HEALTH_PAYLOAD = {"ok": True, "version": "0.18.1"}
 CLEANUP_INTERVAL_SECONDS = 3600
 
 DB = os.getenv("SOM_DB", "state.db")
@@ -62,7 +62,7 @@ async def lifespan(app_instance: FastAPI):
             pass
 
 
-app = FastAPI(title="State of Me", version="0.18.0", lifespan=lifespan)
+app = FastAPI(title="State of Me", version="0.18.1", lifespan=lifespan)
 
 
 def _sanitize_validation_value(value):

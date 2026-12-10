@@ -34,7 +34,7 @@ class _OverviewPageState extends State<OverviewPage>
   late DateTime _now = _snapshotAt;
   MusicPreview? _lastMusic;
   int _usageRangeIndex = 0; // 0: 1d, 1: 7d, 2: 30d
-  final List<double> _rateHistory = <double>[0.4, 0.9, 1.3, 1.1, 1.8];
+  final List<double> _rateHistory = <double>[];
   final TextEditingController _manualController = TextEditingController();
   bool _appVisible = true;
 
@@ -120,28 +120,68 @@ class _OverviewPageState extends State<OverviewPage>
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final twoCols = constraints.maxWidth >= 680;
+        final width = constraints.maxWidth;
+        final isWide = width >= 860;
+        final isMedium = width >= 640;
         final heroCard = _buildHeroCard(context, store, state, tokens);
         final mediaCard = _buildMediaCard(context, state, tokens);
-        final metricsGrid = _buildMetricTiles(context, state, tokens, twoCols);
-        final usageCard = _buildUsageAndWhatPulseCard(context, store, state, tokens);
+        final metricsGrid = _buildMetricTiles(context, state, tokens, isWide);
+        final usageCard = _buildUsageAndWhatPulseCard(
+          context,
+          store,
+          state,
+          tokens,
+          fourMiniCols: isWide || width >= 500,
+        );
+        final collectionCard = _buildCollectionQuickCard(
+          context,
+          store,
+          state,
+          tokens,
+        );
 
-        if (twoCols) {
+        if (isWide) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(flex: 6, child: heroCard),
-                  SizedBox(width: gap),
-                  Expanded(flex: 5, child: mediaCard),
+              BentoRow(
+                gap: gap,
+                cells: [
+                  BentoCell(flex: 7, child: heroCard),
+                  BentoCell(flex: 5, child: mediaCard),
+                ],
+              ),
+              SizedBox(height: gap),
+              metricsGrid,
+              SizedBox(height: gap),
+              BentoRow(
+                gap: gap,
+                cells: [
+                  BentoCell(flex: 8, child: usageCard),
+                  BentoCell(flex: 4, child: collectionCard),
+                ],
+              ),
+            ],
+          );
+        }
+
+        if (isMedium) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              BentoRow(
+                gap: gap,
+                cells: [
+                  BentoCell(flex: 6, child: heroCard),
+                  BentoCell(flex: 5, child: mediaCard),
                 ],
               ),
               SizedBox(height: gap),
               metricsGrid,
               SizedBox(height: gap),
               usageCard,
+              SizedBox(height: gap),
+              collectionCard,
             ],
           );
         }
@@ -156,6 +196,8 @@ class _OverviewPageState extends State<OverviewPage>
             metricsGrid,
             SizedBox(height: gap),
             usageCard,
+            SizedBox(height: gap),
+            collectionCard,
           ],
         );
       },
@@ -191,145 +233,159 @@ class _OverviewPageState extends State<OverviewPage>
       isHero: true,
       padding: const EdgeInsets.all(20),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: modeColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(tokens.chipRadius),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: modeColor,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          modeLabel,
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            color: modeColor,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+                  if (state.connected)
+                    CountBadge(
+                      label: state.account,
+                      highlighted: state.enabled,
+                    )
+                  else
+                    TextButton.icon(
+                      onPressed: widget.onOpenSettings,
+                      icon: const Icon(Icons.link_rounded, size: 16),
+                      label: const Text('连接账号'),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                state.status.isEmpty ? '准备就绪' : state.status,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: tokens.fg,
+                  fontWeight: FontWeight.w700,
                 ),
-                decoration: BoxDecoration(
-                  color: modeColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(tokens.chipRadius),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                state.endpoint.isNotEmpty
+                    ? state.endpoint
+                    : '尚未配置服务端地址，请在设置页登录并连接本机。',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: tokens.fgMuted,
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: modeColor,
-                        shape: BoxShape.circle,
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    onPressed:
+                        store.busy
+                            ? null
+                            : () {
+                              if (!state.connected || state.connectionInvalid) {
+                                widget.onOpenSettings();
+                              } else {
+                                store.toggleSync();
+                              }
+                            },
+                    icon: Icon(
+                      state.enabled
+                          ? Icons.pause_rounded
+                          : Icons.play_arrow_rounded,
+                    ),
+                    label: Text(
+                      !state.connected
+                          ? '前往连接'
+                          : (state.enabled ? '暂停同步' : '开始同步'),
+                    ),
+                  ),
+                  if (state.connected && state.enabled)
+                    OutlinedButton.icon(
+                      onPressed:
+                          store.busy
+                              ? null
+                              : () => store.pauseTemporarily(minutes: 15),
+                      icon: const Icon(Icons.timer_outlined, size: 18),
+                      label: const Text('暂停 15 分钟'),
+                    ),
+                  if (store.bridge.isDesktop)
+                    OutlinedButton.icon(
+                      onPressed:
+                          store.busy
+                              ? null
+                              : () => _showManualStatusDialog(context, store),
+                      icon: const Icon(Icons.edit_note_rounded, size: 18),
+                      label: Text(
+                        state.manualText.isEmpty ? '手动状态' : state.manualText,
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      modeLabel,
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: modeColor,
-                        fontWeight: FontWeight.w700,
+                ],
+              ),
+            ],
+          ),
+          if (store.bridge.isDesktop && state.collections > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: tokens.cardSurfaceElevated,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: tokens.border,
+                    width: tokens.borderWidth,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.bolt_rounded, size: 16, color: scheme.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '采集 ${state.collections} · 上传 ${state.uploads} · 去重跳过 ${state.skipped}',
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: tokens.fgMuted,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const Spacer(),
-              if (state.connected)
-                CountBadge(
-                  label: state.account,
-                  highlighted: state.enabled,
-                )
-              else
-                TextButton.icon(
-                  onPressed: widget.onOpenSettings,
-                  icon: const Icon(Icons.link_rounded, size: 16),
-                  label: const Text('连接账号'),
-                ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Text(
-            state.status.isEmpty ? '准备就绪' : state.status,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: tokens.fg,
-              fontWeight: FontWeight.w700,
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            state.endpoint.isNotEmpty
-                ? state.endpoint
-                : '尚未配置服务端地址，请在设置页登录并连接本机。',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: tokens.fgMuted,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton.icon(
-                onPressed:
-                    store.busy
-                        ? null
-                        : () {
-                          if (!state.connected || state.connectionInvalid) {
-                            widget.onOpenSettings();
-                          } else {
-                            store.toggleSync();
-                          }
-                        },
-                icon: Icon(
-                  state.enabled
-                      ? Icons.pause_rounded
-                      : Icons.play_arrow_rounded,
-                ),
-                label: Text(
-                  !state.connected
-                      ? '前往连接'
-                      : (state.enabled ? '暂停同步' : '开始同步'),
-                ),
-              ),
-              if (state.connected && state.enabled)
-                OutlinedButton.icon(
-                  onPressed:
-                      store.busy
-                          ? null
-                          : () => store.pauseTemporarily(minutes: 15),
-                  icon: const Icon(Icons.timer_outlined, size: 18),
-                  label: const Text('暂停 15 分钟'),
-                ),
-              if (store.bridge.isDesktop)
-                OutlinedButton.icon(
-                  onPressed:
-                      store.busy
-                          ? null
-                          : () => _showManualStatusDialog(context, store),
-                  icon: const Icon(Icons.edit_note_rounded, size: 18),
-                  label: Text(
-                    state.manualText.isEmpty ? '手动状态' : state.manualText,
-                  ),
-                ),
-            ],
-          ),
-          if (store.bridge.isDesktop && state.collections > 0) ...[
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: tokens.cardSurfaceElevated,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.bolt_rounded, size: 16, color: scheme.primary),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      '采集 ${state.collections} · 上传 ${state.uploads} · 去重跳过 ${state.skipped}',
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: tokens.fgMuted,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -349,42 +405,94 @@ class _OverviewPageState extends State<OverviewPage>
         isHero: true,
         padding: const EdgeInsets.all(20),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.music_note_rounded, color: scheme.primary, size: 20),
-                const SizedBox(width: 8),
-                Text(
-                  '媒体与同步歌词',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: tokens.fg,
-                  ),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.music_note_rounded,
+                      color: scheme.primary,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '媒体与同步歌词',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: tokens.fg,
+                        ),
+                      ),
+                    ),
+                    const CountBadge(label: '待机'),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: tokens.cardSurfaceElevated,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: tokens.border,
+                          width: tokens.borderWidth,
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.album_rounded,
+                        color: tokens.fgMuted,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '当前无活跃媒体播放',
+                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              color: tokens.fg,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            state.lyricLabel.isNotEmpty
+                                ? state.lyricLabel
+                                : '启用播放器与歌词目录后，播放时将在此实时展示进度与同步歌词。',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: tokens.fgMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            Text(
-              '当前无活跃媒体播放',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: tokens.fg,
-                fontWeight: FontWeight.w600,
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton.tonalIcon(
+                  onPressed: widget.onOpenCollection,
+                  icon: const Icon(Icons.tune_rounded, size: 16),
+                  label: const Text('配置播放器与歌词'),
+                ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              state.lyricLabel.isNotEmpty
-                  ? state.lyricLabel
-                  : '在采集页启用播放器与歌词目录后，播放时将在此实时展示进度与同步歌词。',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: tokens.fgMuted,
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextButton(
-              onPressed: widget.onOpenCollection,
-              child: const Text('配置播放器与歌词'),
             ),
           ],
         ),
@@ -513,7 +621,7 @@ class _OverviewPageState extends State<OverviewPage>
     BuildContext context,
     CollectorState state,
     FlClashColors tokens,
-    bool wide,
+    bool fourCols,
   ) {
     final p = state.preview;
     final hasFresh = state.previewFresh;
@@ -521,10 +629,35 @@ class _OverviewPageState extends State<OverviewPage>
         hasFresh && (p.appLabel.isNotEmpty || p.app.isNotEmpty)
             ? (p.appLabel.isNotEmpty ? p.appLabel : p.app)
             : '未展示';
-    final batteryValue =
-        hasFresh && p.batteryPercent != null
-            ? '${p.batteryPercent}%${p.charging == true ? ' · 充电中' : ''}'
-            : '未采集';
+
+    final bool noBatteryDesktop =
+        hasFresh &&
+        (p.batteryPresent == false ||
+            (p.batteryPercent == 0 && p.acConnected == true && p.charging != true));
+    final String batteryValue;
+    final String batterySubtitle;
+    final double? batteryFraction;
+    if (!hasFresh || (p.batteryPercent == null && p.acConnected == null && p.batteryPresent == null)) {
+      batteryValue = '未采集';
+      batterySubtitle = '电源采集未开启';
+      batteryFraction = null;
+    } else if (noBatteryDesktop) {
+      batteryValue = '外接电源';
+      batterySubtitle = p.powerSave == true ? '桌面供电 · 节能模式' : '无电池 · 桌面供电';
+      batteryFraction = null;
+    } else if (p.batteryPercent != null) {
+      batteryValue = '${p.batteryPercent}%${p.charging == true ? ' · 充电中' : ''}';
+      batterySubtitle =
+          p.powerSave == true
+              ? '省电模式已开启'
+              : (p.acConnected == true ? '已接通电源' : '电池供电');
+      batteryFraction = (p.batteryPercent! / 100.0).clamp(0.0, 1.0);
+    } else {
+      batteryValue = p.acConnected == true ? '已接通电源' : '电池供电';
+      batterySubtitle = p.powerSave == true ? '省电模式已开启' : '常规供电';
+      batteryFraction = null;
+    }
+
     final netValue =
         hasFresh && p.networkSummary.isNotEmpty ? p.networkSummary : '未采集';
     final resParts = <String>[
@@ -544,13 +677,17 @@ class _OverviewPageState extends State<OverviewPage>
                 : '受白名单/黑名单过滤',
       ),
       _MetricTile(
-        icon: Icons.battery_charging_full_rounded,
+        icon:
+            noBatteryDesktop
+                ? Icons.power_rounded
+                : Icons.battery_charging_full_rounded,
         title: '电量与电源',
         value: batteryValue,
-        subtitle:
-            p.powerSave == true
-                ? '省电模式已开启'
-                : (p.acConnected == true ? '已接通电源' : '常规供电'),
+        subtitle: batterySubtitle,
+        progressBars:
+            batteryFraction != null
+                ? [(label: '电量', fraction: batteryFraction)]
+                : const [],
       ),
       _MetricTile(
         icon: Icons.wifi_rounded,
@@ -569,34 +706,135 @@ class _OverviewPageState extends State<OverviewPage>
                 : (state.whatPulseStatus.isNotEmpty
                     ? state.whatPulseStatus
                     : '实时资源概览'),
-        trailingChart:
-            p.usageSummary.isNotEmpty
-                ? SparklineChart(points: _rateHistory, height: 28)
-                : null,
+        progressBars: [
+          if (hasFresh && p.cpuPercent != null)
+            (label: 'CPU', fraction: (p.cpuPercent! / 100.0).clamp(0.0, 1.0)),
+          if (hasFresh && p.memoryPercent != null)
+            (
+              label: '内存',
+              fraction: (p.memoryPercent! / 100.0).clamp(0.0, 1.0),
+            ),
+        ],
       ),
     ];
 
     final gap = tokens.bentoGap;
+    if (fourCols) {
+      return BentoRow(
+        gap: gap,
+        cells: [for (final t in tiles) BentoCell(child: t)],
+      );
+    }
     return Column(
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: tiles[0]),
-            SizedBox(width: gap),
-            Expanded(child: tiles[1]),
-          ],
+        BentoRow(
+          gap: gap,
+          cells: [BentoCell(child: tiles[0]), BentoCell(child: tiles[1])],
         ),
         SizedBox(height: gap),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: tiles[2]),
-            SizedBox(width: gap),
-            Expanded(child: tiles[3]),
-          ],
+        BentoRow(
+          gap: gap,
+          cells: [BentoCell(child: tiles[2]), BentoCell(child: tiles[3])],
         ),
       ],
+    );
+  }
+
+  Widget _buildCollectionQuickCard(
+    BuildContext context,
+    AccountStore store,
+    CollectorState state,
+    FlClashColors tokens,
+  ) {
+    final cfg = state.collection;
+    final scheme = Theme.of(context).colorScheme;
+    final activeModules = <String>[
+      if (cfg.appMode != 'off') '前台应用',
+      if (cfg.music || (!store.bridge.isDesktop && cfg.playersMode != 'off'))
+        '媒体与歌词',
+      if (cfg.device) '电源',
+      if (cfg.network) '网络',
+      if (cfg.audio) '音频',
+      if (cfg.resources) '系统资源',
+      if (store.bridge.isDesktop && cfg.presence) '活跃状态',
+      if (store.bridge.isDesktop && cfg.display) '显示环境',
+      if (store.bridge.isDesktop && cfg.whatPulse) 'WhatPulse',
+      if (!store.bridge.isDesktop && cfg.usageHistory) '使用统计',
+    ];
+
+    return CommonCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.widgets_rounded, size: 18, color: scheme.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '本机采集范围',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: tokens.fg,
+                      ),
+                    ),
+                  ),
+                  CountBadge(
+                    label: '${activeModules.length} 项',
+                    highlighted: activeModules.isNotEmpty,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                state.collectionSummary.isNotEmpty
+                    ? state.collectionSummary
+                    : '本机采集决定上传到你账号的数据；公开与 QQ 群范围在分享页独立控制。',
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: tokens.fgMuted,
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (activeModules.isEmpty)
+                Text(
+                  '尚未开启任何采集模块',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: tokens.fgMuted,
+                  ),
+                )
+              else
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final item in activeModules)
+                      CountBadge(label: item, highlighted: true),
+                  ],
+                ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton.tonalIcon(
+                onPressed: widget.onOpenCollection,
+                icon: const Icon(Icons.tune_rounded, size: 16),
+                label: const Text('管理采集项'),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -604,15 +842,53 @@ class _OverviewPageState extends State<OverviewPage>
     BuildContext context,
     AccountStore store,
     CollectorState state,
-    FlClashColors tokens,
-  ) {
+    FlClashColors tokens, {
+    required bool fourMiniCols,
+  }) {
     final history = store.usageHistory;
     final wp = state.preview.usageSummary;
 
     if (store.bridge.isDesktop) {
+      final kps = wp['keys_per_second'];
+      final cps = wp['clicks_per_second'];
+      String fmtRate(Object? raw) {
+        if (raw is num) {
+          return '${raw.toStringAsFixed(raw == raw.roundToDouble() ? 0 : 1)}/s';
+        }
+        return '$raw/s';
+      }
+
+      final miniCards = <Widget>[
+        if (wp['keys'] != null)
+          BentoMiniStat(
+            icon: Icons.keyboard_rounded,
+            label: '未 Pulse 按键',
+            value: '${wp['keys']} 次',
+          ),
+        if (wp['clicks'] != null)
+          BentoMiniStat(
+            icon: Icons.mouse_rounded,
+            label: '未 Pulse 点击',
+            value: '${wp['clicks']} 次',
+          ),
+        if (kps != null)
+          BentoMiniStat(
+            icon: Icons.speed_rounded,
+            label: '按键速率',
+            value: fmtRate(kps),
+          ),
+        if (cps != null)
+          BentoMiniStat(
+            icon: Icons.touch_app_rounded,
+            label: '点击速率',
+            value: fmtRate(cps),
+          ),
+      ];
+
       return CommonCard(
         padding: const EdgeInsets.all(20),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -642,22 +918,40 @@ class _OverviewPageState extends State<OverviewPage>
             ),
             if (wp.isNotEmpty) ...[
               const SizedBox(height: 14),
-              SparklineChart(points: _rateHistory, height: 54),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 8,
-                children: [
-                  if (wp['keys'] != null)
-                    CountBadge(label: '按键 ${wp['keys']} 次'),
-                  if (wp['clicks'] != null)
-                    CountBadge(label: '点击 ${wp['clicks']} 次'),
-                  if (wp['keys_per_second'] != null)
-                    CountBadge(label: '按键速率 ${wp['keys_per_second']}/s'),
-                  if (wp['clicks_per_second'] != null)
-                    CountBadge(label: '点击速率 ${wp['clicks_per_second']}/s'),
-                ],
+              SparklineChart(
+                points:
+                    _rateHistory.length >= 2
+                        ? List<double>.of(_rateHistory)
+                        : <double>[
+                          (_rateHistory.isNotEmpty ? _rateHistory.last : 0.0),
+                          (_rateHistory.isNotEmpty ? _rateHistory.last : 0.0),
+                        ],
+                height: 60,
               ),
+              if (miniCards.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                if (fourMiniCols && miniCards.length <= 4)
+                  BentoRow(
+                    gap: 10,
+                    cells: [for (final c in miniCards) BentoCell(child: c)],
+                  )
+                else
+                  Column(
+                    children: [
+                      for (int i = 0; i < miniCards.length; i += 2) ...[
+                        if (i > 0) const SizedBox(height: 8),
+                        BentoRow(
+                          gap: 8,
+                          cells: [
+                            BentoCell(child: miniCards[i]),
+                            if (i + 1 < miniCards.length)
+                              BentoCell(child: miniCards[i + 1]),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+              ],
             ],
           ],
         ),
@@ -866,64 +1160,98 @@ class _MetricTile extends StatelessWidget {
     required this.title,
     required this.value,
     required this.subtitle,
-    this.trailingChart,
+    this.progressBars = const [],
   });
 
   final IconData icon;
   final String title;
   final String value;
   final String subtitle;
-  final Widget? trailingChart;
+  final List<({String label, double fraction})> progressBars;
 
   @override
   Widget build(BuildContext context) {
     final tokens = FlClashTheme.of(context);
     final primary = Theme.of(context).colorScheme.primary;
     return CommonCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 17, color: primary),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: tokens.fgMuted,
-                    fontWeight: FontWeight.w600,
+              Row(
+                children: [
+                  Container(
+                    width: 26,
+                    height: 26,
+                    decoration: BoxDecoration(
+                      color: primary.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(icon, size: 15, color: primary),
                   ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: tokens.fgMuted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: tokens.fg,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: tokens.fgMuted,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: tokens.fg,
-              fontWeight: FontWeight.w700,
+          if (progressBars.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Row(
+                children: [
+                  for (int i = 0; i < progressBars.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          value: progressBars[i].fraction,
+                          minHeight: 4,
+                          backgroundColor: tokens.cardSurfaceElevated,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: tokens.fgMuted,
-            ),
-          ),
-          if (trailingChart != null) ...[
-            const SizedBox(height: 8),
-            trailingChart!,
-          ],
         ],
       ),
     );

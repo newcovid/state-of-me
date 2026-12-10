@@ -283,7 +283,7 @@ def info_payload():
         "scope_groups": scopes.CATALOG_GROUPS,
         "native_accounts": True,
         "sse": True,
-        'version': '0.18.0',
+        'version': '0.18.1',
     }
 
 

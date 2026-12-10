@@ -455,7 +455,7 @@ class SseAndCoreRefactorTests(unittest.TestCase):
         info = self.client.get("/v1/accounts/info").json()
         self.assertTrue(info["sse"])
         self.assertTrue(info["native_accounts"])
-        self.assertEqual(info["version"], "0.18.0")
+        self.assertEqual(info["version"], "0.18.1")
         self.assertIn("scope_groups", info)
         self.assertTrue(any(s["key"] == "usage_summary.metrics" for s in info["scopes"]))
 

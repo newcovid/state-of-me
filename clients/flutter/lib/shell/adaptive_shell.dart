@@ -29,7 +29,7 @@ class AdaptiveShell extends StatefulWidget {
 
 class _AdaptiveShellState extends State<AdaptiveShell> {
   int _selectedIndex = 0;
-  bool _railExtended = true;
+  bool _railExtended = false;
 
   static const _destinations = <(String label, IconData icon, IconData active)>[
     ('概览', Icons.dashboard_outlined, Icons.dashboard_rounded),
@@ -119,14 +119,14 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                               alignment: Alignment.topCenter,
                               child: ConstrainedBox(
                                 constraints: const BoxConstraints(
-                                  maxWidth: 1080,
+                                  maxWidth: 1240,
                                 ),
                                 child: SingleChildScrollView(
                                   padding: const EdgeInsets.fromLTRB(
                                     20,
-                                    12,
+                                    16,
                                     20,
-                                    28,
+                                    24,
                                   ),
                                   child: _buildPageContent(context),
                                 ),
@@ -279,69 +279,108 @@ class _DesktopNavigationRail extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return NavigationRail(
       extended: extended,
+      minWidth: 74,
+      minExtendedWidth: 164,
+      labelType:
+          extended
+              ? NavigationRailLabelType.none
+              : NavigationRailLabelType.all,
+      groupAlignment: -1.0,
       selectedIndex: selectedIndex,
       onDestinationSelected: onDestinationSelected,
       leading: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
-        child: Column(
-          crossAxisAlignment:
-              extended ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    Icons.radar_rounded,
-                    color: scheme.onPrimaryContainer,
-                    size: 20,
-                  ),
-                ),
-                if (extended) ...[
-                  const SizedBox(width: 10),
-                  Text(
-                    'State of Me',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: tokens.fg,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 8),
-            IconButton(
-              tooltip: extended ? '收起导航栏' : '展开导航栏',
-              onPressed: onToggleExtended,
-              icon: Icon(
-                extended
-                    ? Icons.menu_open_rounded
-                    : Icons.menu_rounded,
-                size: 20,
-              ),
-            ),
-          ],
+        padding: EdgeInsets.fromLTRB(
+          extended ? 12 : 8,
+          12,
+          extended ? 8 : 8,
+          12,
         ),
+        child:
+            extended
+                ? SizedBox(
+                  width: 144,
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: scheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(
+                          Icons.radar_rounded,
+                          color: scheme.onPrimaryContainer,
+                          size: 16,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'State of Me',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: tokens.fg,
+                              ),
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 28,
+                          height: 28,
+                        ),
+                        tooltip: '收起导航栏',
+                        onPressed: onToggleExtended,
+                        icon: const Icon(Icons.menu_open_rounded, size: 17),
+                      ),
+                    ],
+                  ),
+                )
+                : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    InkWell(
+                      onTap: onToggleExtended,
+                      borderRadius: BorderRadius.circular(11),
+                      child: Tooltip(
+                        message: '展开导航栏',
+                        child: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: scheme.primaryContainer,
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: Icon(
+                            Icons.radar_rounded,
+                            color: scheme.onPrimaryContainer,
+                            size: 20,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                  ],
+                ),
       ),
       trailing: Expanded(
         child: Align(
           alignment: Alignment.bottomCenter,
           child: Padding(
-            padding: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.only(bottom: 14),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Tooltip(
                   message: '服务健康状态：$healthLabel',
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: extended ? 10 : 8,
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
@@ -372,15 +411,19 @@ class _DesktopNavigationRail extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 IconButton(
+                  visualDensity: VisualDensity.compact,
                   tooltip: '主题：${themeMode.label}',
                   onPressed: onCycleTheme,
-                  icon: Icon(switch (themeMode) {
-                    ThemeModeOption.light => Icons.light_mode_rounded,
-                    ThemeModeOption.dark => Icons.dark_mode_rounded,
-                    ThemeModeOption.pureBlack => Icons.contrast_rounded,
-                  }),
+                  icon: Icon(
+                    switch (themeMode) {
+                      ThemeModeOption.light => Icons.light_mode_rounded,
+                      ThemeModeOption.dark => Icons.dark_mode_rounded,
+                      ThemeModeOption.pureBlack => Icons.contrast_rounded,
+                    },
+                    size: 20,
+                  ),
                 ),
               ],
             ),
@@ -390,8 +433,9 @@ class _DesktopNavigationRail extends StatelessWidget {
       destinations: [
         for (final (label, icon, active) in _AdaptiveShellState._destinations)
           NavigationRailDestination(
-            icon: Icon(icon),
-            selectedIcon: Icon(active),
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            icon: Icon(icon, size: 21),
+            selectedIcon: Icon(active, size: 21),
             label: Text(label),
           ),
       ],
