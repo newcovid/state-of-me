@@ -1,7 +1,7 @@
 param([string]$OutputDirectory="")
 $ErrorActionPreference='Stop'
 $repoRoot=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-if(-not $OutputDirectory){$OutputDirectory=Join-Path $repoRoot 'dist/windows-0.17.0'}
+if(-not $OutputDirectory){$OutputDirectory=Join-Path $repoRoot 'dist/windows-0.17.1'}
 dotnet publish $PSScriptRoot -c Release -r win-x64 --self-contained true -o $OutputDirectory
 if($LASTEXITCODE -ne 0){throw 'Desktop publish failed'}
 $compiler=Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'

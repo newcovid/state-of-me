@@ -1,4 +1,4 @@
-# State of Me Windows 0.17.0 开发预览
+# State of Me Windows 0.17.1 开发预览
 
 适用 Windows 10/11 x64。此发行包包含运行时，不必另装 .NET。
 

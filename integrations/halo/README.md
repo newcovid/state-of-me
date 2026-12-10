@@ -1,10 +1,10 @@
-# Halo / 博客浮动状态组件（0.15）
+# Halo / 博客浮动状态组件（0.17.1）
 
 在 Halo Console → 系统设置 → 代码注入 → 页脚，添加以下完整片段。先在客户端或网页的“公开展示”选择所需账号的公开字段并保存，把 `alice` 换成实际账号名：
 
 ```html
 <state-of-me-status endpoint="/presence/v1/public/users/alice"></state-of-me-status>
-<script defer src="/presence/widget.js?v=0.15.0"></script>
+<script defer src="/presence/widget.js?v=0.17.1"></script>
 ```
 
 `endpoint` 必须写在 `state-of-me-status` 元素上，不能写在 script 上。必须同时添加元素与脚本，并为元素填写具体账号的公开地址。
