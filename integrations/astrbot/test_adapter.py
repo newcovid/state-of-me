@@ -2,7 +2,6 @@ import asyncio
 import importlib.util
 import io
 import json
-import re
 import urllib.error
 import sys
 import types
@@ -11,11 +10,18 @@ from unittest.mock import patch, AsyncMock
 
 
 class AdapterTests(unittest.IsolatedAsyncioTestCase):
-    def test_binding_route_is_exact_and_independent_of_slash_prefix(self):
+    async def test_binding_command_is_exact_and_independent_of_slash_prefix(self):
         for text in ('/状态绑定 ABCD2345', '状态绑定 ABCD2345', '状态绑定', '/状态绑定\tABCD2345'):
-            self.assertIsNotNone(re.fullmatch(self.m.BIND_PATTERN, text))
+            event = self.event(text)
+            event.stop_event = lambda: None
+            event.plain_result = lambda value: value
+            with patch('urllib.request.urlopen', return_value=io.BytesIO(b'{"detail":"confirm"}')):
+                self.assertEqual(len([value async for value in self.adapter.bind_account(event)]), 1)
         for text in ('解释状态绑定是什么意思', '搜索 /状态绑定 ABCD2345', '/状态绑定 ABCD2345 extra', '状态绑定其他命令'):
-            self.assertIsNone(re.fullmatch(self.m.BIND_PATTERN, text))
+            event = self.event(text)
+            with patch('urllib.request.urlopen') as network:
+                self.assertEqual([value async for value in self.adapter.bind_account(event)], [])
+                network.assert_not_called()
 
     async def test_binding_error_explains_expired_code(self):
         event=self.event('/状态绑定 ABCD2345')
@@ -28,7 +34,7 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
 
     def setUp(self):
         event_module=types.ModuleType('astrbot.api.event')
-        event_module.filter=types.SimpleNamespace(command=lambda *a,**k:lambda f:f, regex=lambda *a,**k:lambda f:f, on_llm_request=lambda **k:lambda f:f, llm_tool=lambda **k:lambda f:f)
+        event_module.filter=types.SimpleNamespace(event_message_type=lambda *a,**k:lambda f:f, EventMessageType=types.SimpleNamespace(ALL="all"), on_llm_request=lambda **k:lambda f:f, llm_tool=lambda **k:lambda f:f)
         event_module.AstrMessageEvent=object
         star_module=types.ModuleType('astrbot.api.star')
         star_module.Context=object
@@ -93,17 +99,17 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
     async def test_live_owner_and_subject(self):
         event=self.event('群主在干什么',members=[{'user_id':222222,'role':'owner'}])
         with patch('urllib.request.urlopen',return_value=io.BytesIO(b'{"devices":[]}')):
-            r=await self.adapter.get_my_status(event)
+            r=await self.adapter.get_my_status(event, subject="group_owner")
         self.assertIn('"subject_qq": "222222"',r)
         event.bot.api.call_action.assert_awaited_once_with('get_group_member_list',group_id=123456,no_cache=True)
 
     async def test_transferred_owner_and_api_failure(self):
         e=self.event('群主在干什么',members=[{'user_id':333333,'role':'owner'}])
         with patch('urllib.request.urlopen',return_value=io.BytesIO(b'{"status":"unbound","devices":[]}')) as network:
-            r=await self.adapter.get_my_status(e);self.assertEqual(json.loads(r)['subject_qq'],'333333');self.assertIn('/status/333333?',network.call_args.args[0].full_url)
+            r=await self.adapter.get_my_status(e, subject="group_owner");self.assertEqual(json.loads(r)['subject_qq'],'333333');self.assertIn('/status/333333?',network.call_args.args[0].full_url)
             network.reset_mock()
             e.bot.api.call_action.side_effect=RuntimeError('offline')
-            r=await self.adapter.get_my_status(e);self.assertIn('不能确认',r);network.assert_not_called()
+            r=await self.adapter.get_my_status(e, subject="group_owner");self.assertIn('未读取',r);network.assert_not_called()
 
     async def test_context_payload_and_interpretation(self):
         payload = {'devices': [{'device': 'phone', 'network': {'validated': True},
@@ -187,3 +193,36 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(request.system_prompt.startswith('existing persona'))
         self.assertIn('公开网页的权限不能替代群权限', request.system_prompt)
         self.assertIn('新增群验证后默认无数据权限', request.system_prompt)
+
+    async def test_history_subject_is_independent_of_message_wording(self):
+        for text in ('我今天干了点啥', '我最近干了点啥', '我最近都干了什么', '他呢', 'what have I been doing lately?'):
+            with patch('urllib.request.urlopen', return_value=io.BytesIO(b'{"status":"available","devices":[]}')) as network:
+                result = await self.adapter.get_usage_history(self.event(text), days=7, subject='self')
+            self.assertIn('111111', result)
+            self.assertEqual(network.call_args.args[0].full_url, 'https://example.com/v1/bot/usage/111111?group_id=123456&days=7')
+
+    async def test_member_selected_by_model_keeps_service_authorization(self):
+        event = self.event('继续看看他的情况', members={'user_id': 333333})
+        with patch('urllib.request.urlopen', return_value=io.BytesIO(b'{"status":"not_shared","devices":[]}')) as network:
+            result = json.loads(await self.adapter.get_usage_history(event, days=7, subject='333333'))
+        self.assertEqual(result['subject_qq'], '333333')
+        self.assertEqual(result['status'], 'not_shared')
+        self.assertIn('/usage/333333?', network.call_args.args[0].full_url)
+        event.bot.api.call_action.assert_awaited_once_with('get_group_member_info', group_id=123456, user_id=333333, no_cache=True)
+
+    async def test_unverified_member_never_reaches_service(self):
+        event = self.event('查查这个人', members={'user_id': 444444})
+        with patch('urllib.request.urlopen') as network:
+            result = await self.adapter.get_my_status(event, subject='333333')
+        self.assertIn('未读取', result)
+        network.assert_not_called()
+
+    async def test_binding_code_does_not_accept_unexpected_characters(self):
+        for code in ('ABCD1234', 'ＡＢＣＤ２３４５', 'ABC<2345'):
+            event = self.event('/状态绑定 ' + code)
+            event.stop_event = lambda: None
+            event.plain_result = lambda value: value
+            with patch('urllib.request.urlopen') as network:
+                result = [value async for value in self.adapter.bind_account(event)]
+            self.assertIn('八位验证码', result[0])
+            network.assert_not_called()

@@ -1,24 +1,42 @@
+import types
 import unittest
+from unittest.mock import AsyncMock
 from .identity import resolve_subject
 
 
-class IdentityTests(unittest.TestCase):
-    def resolve(self, text, sender='111111', mentions=()):
-        return resolve_subject(text,sender,mentions)
-    def test_self_is_sender(self):
-        self.assertEqual(self.resolve('我在干什么')[0],'111111')
-        self.assertEqual(self.resolve('我正在听什么','222222')[0],'222222')
-    def test_owner_needs_live_lookup(self):
-        self.assertEqual(self.resolve('我想知道群主在干什么')[0],'group_owner')
-    def test_explicit(self):
-        self.assertEqual(self.resolve('他在干什么',mentions=['333333'])[0],'333333')
-        self.assertEqual(self.resolve('222222在听什么')[0],'222222')
-        self.assertIsNotNone(self.resolve('站长在干什么')[1])
-    def test_ambiguous(self):
-        self.assertIsNotNone(self.resolve('他呢')[1])
-        self.assertIsNotNone(self.resolve('我和群主在干什么')[1])
-        self.assertIsNotNone(self.resolve('我在干什么',mentions=['333333'])[1])
+class IdentityTests(unittest.IsolatedAsyncioTestCase):
+    def event(self, result=None):
+        return types.SimpleNamespace(get_sender_id=lambda: '111111', get_self_id=lambda: '999999', get_group_id=lambda: '123456',
+                                     bot=types.SimpleNamespace(api=types.SimpleNamespace(call_action=AsyncMock(return_value=result))))
 
-    def test_context_questions(self):
-        for text in ('我的电量多少', '我的网络怎么样', '我的音量多少', '我的存储还剩多少', '我的采集权限开了吗'):
-            self.assertEqual(self.resolve(text)[0], '111111')
+    async def test_self_is_authenticated_sender(self):
+        event = self.event()
+        self.assertEqual(await resolve_subject(event, 'self'), ('111111', None))
+        self.assertEqual(await resolve_subject(event, '111111'), ('111111', None))
+        event.bot.api.call_action.assert_not_called()
+
+    async def test_owner_is_verified_live(self):
+        event = self.event({'data': [{'user_id': 222222, 'role': 'owner'}]})
+        self.assertEqual(await resolve_subject(event, 'group_owner'), ('222222', None))
+        event.bot.api.call_action.assert_awaited_once_with('get_group_member_list', group_id=123456, no_cache=True)
+        event.bot.api.call_action.return_value = []
+        self.assertIsNone((await resolve_subject(event, 'group_owner'))[0])
+
+    async def test_explicit_member_is_verified(self):
+        event = self.event({'data': {'user_id': 333333}})
+        self.assertEqual(await resolve_subject(event, '333333'), ('333333', None))
+        event.bot.api.call_action.assert_awaited_once_with('get_group_member_info', group_id=123456, user_id=333333, no_cache=True)
+        event.bot.api.call_action.return_value = {'user_id': 444444}
+        self.assertIsNone((await resolve_subject(event, '333333'))[0])
+
+    async def test_invalid_subjects_cannot_reach_platform_or_service(self):
+        event = self.event()
+        for subject in ('', 'someone', '../123456', '123456?group_id=other', '１２３４５６', '999999', 123456, None):
+            self.assertIsNone((await resolve_subject(event, subject))[0], subject)
+        event.bot.api.call_action.assert_not_called()
+
+    async def test_platform_failure_denies_identity(self):
+        event = self.event()
+        event.bot.api.call_action.side_effect = OSError('offline')
+        self.assertIsNone((await resolve_subject(event, '333333'))[0])
+        self.assertIsNone((await resolve_subject(event, 'group_owner'))[0])

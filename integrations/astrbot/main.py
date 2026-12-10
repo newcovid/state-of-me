@@ -1,5 +1,4 @@
 import copy
-import re
 import json
 import os
 import urllib.request
@@ -8,9 +7,6 @@ import asyncio
 from astrbot.api.event import filter, AstrMessageEvent
 from astrbot.api.star import Context, Star, register
 from .identity import resolve_subject
-
-BIND_PATTERN = r'^/?状态绑定(?:\s+\S+)?\s*$'
-
 
 def validate_signals(result):
     """Preserve the authorized snapshot; validate facts without interpreting the question."""
@@ -27,16 +23,18 @@ def configuration():
         return json.load(f)
 
 
-@register("state_of_me", "State of Me contributors", "Read identity-bound personal presence", "0.15.0")
+@register("state_of_me", "State of Me contributors", "Read identity-bound personal presence", "0.17.1")
 class StateOfMe(Star):
     def __init__(self, context: Context):
         super().__init__(context)
 
-    @filter.regex(BIND_PATTERN)
+    @filter.event_message_type(filter.EventMessageType.ALL)
     async def bind_account(self, event: AstrMessageEvent):
         """Bind only the authenticated QQ sender, never an LLM-supplied identity."""
-        event.stop_event()
         parts = event.message_str.strip().split()
+        if not parts or parts[0] not in ('/状态绑定', '状态绑定') or len(parts) > 2:
+            return
+        event.stop_event()
         code = parts[1] if len(parts) == 2 else ''
         cfg = configuration()
         group = str(event.get_group_id())
@@ -44,7 +42,7 @@ class StateOfMe(Star):
         if event.get_platform_name() != 'aiocqhttp' or not binding.get('bot_token'):
             yield event.plain_result('本群尚未开放账号绑定。')
             return
-        if not re.fullmatch(r'[A-Za-z2-9]{8}', code):
+        if len(code) != 8 or any(ch not in 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz23456789' for ch in code):
             yield event.plain_result('请在 Android、Windows 客户端或网页账号的“QQ 群分享”生成验证命令，再在对应群发送 /状态绑定 八位验证码。')
             return
         if not cfg['url'].startswith('https://'):
@@ -83,37 +81,46 @@ class StateOfMe(Star):
             binding = configuration()['groups'].get(str(event.get_group_id()))
             if not binding or not binding.get('bot_token'):
                 return
+            mentions = [str(item.qq) for item in event.get_messages() if type(item).__name__ == 'At' and str(item.qq) != str(event.get_self_id())]
             req.system_prompt = (req.system_prompt or '') + (
-                '\n状态服务支持各群成员独立绑定账号。当前发言者 QQ 为 ' + str(event.get_sender_id()) +
-                '。询问应用、歌曲、当前活动、电量、网络、音量、存储、热状态、电脑活跃、手动状态、WhatPulse 统计或采集权限时调用 get_my_status。此工具根据真实消息识别人称；'
-                '询问今日屏幕时长、解锁次数、应用使用排行或近 7/30 天趋势时调用 get_usage_history，days 取 1、7、30；历史统计不代表当前活动。'
+                '\n状态服务的查询意图、对象、人称、时间范围和工具选择由你结合完整对话理解。'
+                '平台身份资料：' + json.dumps({'sender_qq': str(event.get_sender_id()), 'mentioned_qq': mentions}, ensure_ascii=False) + '。'
+                '两个可用工具是 get_my_status（当前实时快照）和 get_usage_history（手机历史汇总、应用排行、小时分布，days=1/7/30）。'
+                '调用时由你传入 subject：本人用 self，群主用 group_owner，其他成员用具体 QQ；沿用清晰的对话指代，对象真正不清楚时先追问。'
+                '时间含义由你理解，过去一段时间的活动需要历史数据；例如“我今天干了点啥”可查询 days=1，“我最近干了什么”可先查询 days=7 并说明范围。同时问过去和现在时可调用两个工具。'
+                '历史数据可概括手机应用使用与屏幕情况，不是完整生活轨迹；没有 Windows 应用活动历史。实时 WhatPulse 累计也不能代替指定日期的历史。'
+                '回答前必须实际调用所需工具，以本轮结果为准。旧对话曾说没有接口不代表现在没有；实时为空不能推断历史为空，未查询历史不能断言未授权历史。'
                 '群主身份由 QQ 接口实时校验。严格按工具返回的 subject_qq 归属状态，'
                 '未绑定、歧义、无权限、离线不能用主人的状态代替。'
                 '同一账号可分别向不同群和公开访客授权不同字段；本群工具结果只含本群获准范围，公开网页的权限不能替代群权限。'
                 '新增群验证后默认无数据权限，需本人在客户端或网页选择群分享字段并保存。'
-                '问近况时只说当前有证据的主要活动，不逐项列举没听歌、没用应用等否定状态。'
-                '优先正在播放的音乐或前台应用，其次有意义的设备状态；不例行播报电量、网络和权限。'
+                '按用户所问时间范围概括有证据的主要活动；不例行播报无关电量、网络和权限。'
                 '不能从没有信号推断本人什么也没干、睡觉或离线。每次以新工具结果为准，不沿用历史歌曲。')
         except (OSError, ValueError, KeyError):
             return
 
     @filter.llm_tool(name="get_my_status")
-    async def get_my_status(self, event: AstrMessageEvent) -> str:
-        '''查询当前消息明确询问的人的设备状态。自动解析我、群主、真实@或QQ号；未绑定他人绝不返回主人的状态。'''
-        return await self._query(event)
+    async def get_my_status(self, event: AstrMessageEvent, subject: str = 'self') -> str:
+        '''读取选定群成员当前的实时设备快照。过去一段时间的活动使用 get_usage_history。
+
+        Args:
+            subject(str): 由 AI 根据对话选择的对象：self 为真实发言者，group_owner 为本群群主，其他成员传其 QQ。默认 self。
+        '''
+        return await self._query(event, subject=subject)
 
     @filter.llm_tool(name="get_usage_history")
-    async def get_usage_history(self, event: AstrMessageEvent, days: int = 1) -> str:
-        '''查询消息所指用户的手机屏幕使用、解锁次数、应用排行榜与每日趋势。
+    async def get_usage_history(self, event: AstrMessageEvent, days: int = 1, subject: str = 'self') -> str:
+        '''读取选定群成员过去一段时间的手机活动，包括屏幕使用、解锁、应用排行和趋势，可回答今天/最近做了什么。
 
         Args:
             days(int): 时间范围，1 为今天，7 为近七天，30 为近三十天。
+            subject(str): 由 AI 根据对话选择的对象：self 为真实发言者，group_owner 为本群群主，其他成员传其 QQ。默认 self。
         '''
-        if days not in (1, 7, 30):
+        if type(days) is not int or days not in (1, 7, 30):
             return '时间范围只支持 1、7 或 30 天。'
-        return await self._query(event, days)
+        return await self._query(event, days, subject)
 
-    async def _query(self, event, history_days=None):
+    async def _query(self, event, history_days=None, subject='self'):
         try:
             cfg = configuration()
             group = str(event.get_group_id())
@@ -122,19 +129,9 @@ class StateOfMe(Star):
             binding = cfg['groups'][group]
             if not binding.get('bot_token'):
                 return '本群尚未接入状态服务。'
-            mentions = [str(x.qq) for x in event.get_messages()
-                        if type(x).__name__ == 'At' and str(x.qq) != str(event.get_self_id())]
-            subject, error = resolve_subject(event.message_str, str(event.get_sender_id()), mentions)
+            subject, error = await resolve_subject(event, subject)
             if error:
                 return error
-            if subject == 'group_owner':
-                members = await event.bot.api.call_action('get_group_member_list', group_id=int(group), no_cache=True)
-                if isinstance(members, dict):
-                    members = members.get('data', [])
-                owners = [str(x['user_id']) for x in members if x.get('role') == 'owner']
-                if len(owners) != 1:
-                    return '无法确认本群群主身份，本次不返回设备状态。'
-                subject = owners[0]
             if not cfg['url'].startswith('https://'):
                 return '服务配置错误。'
             def read():
