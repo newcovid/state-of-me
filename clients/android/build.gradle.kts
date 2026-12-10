@@ -61,8 +61,8 @@ android {
         applicationId = "io.github.stateofme"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1801
-        versionName = "0.18.1"
+        versionCode = 1900
+        versionName = "0.19.0"
     }
     sourceSets.getByName("main") {
         manifest.srcFile("AndroidManifest.xml")

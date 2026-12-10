@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../bridge/collector_bridge.dart';
 import '../generated/contracts.dart';
 import '../services/update_checker.dart';
 import '../state/account_store.dart';
@@ -32,9 +33,15 @@ class _SettingsPageState extends State<SettingsPage> {
 
   String _authMode = 'login'; // login | register | recover
   bool _checkingUpdate = false;
+  bool _downloadingUpdate = false;
+  double? _downloadProgress;
   UpdateCheckResult? _updateResult;
+  UpdateAuthContext? _lastUpdateAuth;
+  File? _verifiedDownloadedFile;
+  String _verifiedDownloadedSha = '';
   String _updateMessage = '';
   bool _syncedEndpoint = false;
+  bool _syncedFeedUrl = false;
 
   late final UpdateChecker _checker = widget.updateChecker ?? UpdateChecker();
   late final bool _ownsChecker = widget.updateChecker == null;
@@ -42,7 +49,7 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   void initState() {
     super.initState();
-    _feedUrlController.text = widget.store.updateFeedUrl;
+    _feedUrlController.text = widget.store.customUpdateFeedUrl;
   }
 
   @override
@@ -67,6 +74,10 @@ class _SettingsPageState extends State<SettingsPage> {
     if (!_syncedEndpoint && state.endpoint.isNotEmpty) {
       _syncedEndpoint = true;
       _endpointController.text = state.endpoint;
+    }
+    if (!_syncedFeedUrl && store.customUpdateFeedUrl.isNotEmpty) {
+      _syncedFeedUrl = true;
+      _feedUrlController.text = store.customUpdateFeedUrl;
     }
     if (_usernameController.text.isEmpty && state.account.isNotEmpty) {
       _usernameController.text = state.account;
@@ -427,12 +438,26 @@ class _SettingsPageState extends State<SettingsPage> {
                   const SizedBox(height: 8),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
                     title: const Text('开机自动启动'),
                     value: state.autoStart,
                     onChanged: store.setAutoStart,
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    title: const Text('开机自启时静默启动到系统托盘'),
+                    subtitle: const Text(
+                      '登录后直接隐藏到托盘，不弹出主窗口',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    value: state.autoStartSilent,
+                    onChanged: store.setAutoStartSilent,
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
                     title: const Text('关闭主窗口时最小化到系统托盘'),
                     value: store.minimizeToTray,
                     onChanged: store.setMinimizeToTray,
@@ -441,6 +466,13 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             )
             : null;
+
+    final targetArtifact = _selectTargetArtifact(store);
+    final updateBusy = _checkingUpdate || _downloadingUpdate;
+    final sourceBadgeLabel =
+        store.usesAuthenticatedServerUpdates
+            ? '已鉴权服务器'
+            : (store.customUpdateFeedUrl.isNotEmpty ? '自定义清单' : 'GitHub 源');
 
     final updateCard = CommonCard(
       padding: const EdgeInsets.all(18),
@@ -464,16 +496,23 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ),
               ),
+              CountBadge(
+                label: sourceBadgeLabel,
+                highlighted: store.usesAuthenticatedServerUpdates,
+              ),
+              const SizedBox(width: 8),
               FilledButton.tonalIcon(
-                onPressed: _checkingUpdate ? null : _checkUpdate,
+                onPressed: updateBusy ? null : _checkUpdate,
                 icon: const Icon(Icons.refresh_rounded, size: 16),
                 label: Text(_checkingUpdate ? '检查中…' : '检查更新'),
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
-            '校验 HTTPS 清单与 SHA-256 安装包摘要。',
+            store.usesAuthenticatedServerUpdates
+                ? '默认从已鉴权服务器 ${store.updateFeedUrl} 获取更新清单，下载并校验 SHA-256 后唤起系统安装窗口。'
+                : '校验 HTTPS 清单与 SHA-256 安装包摘要后唤起系统安装窗口。',
             style: Theme.of(
               context,
             ).textTheme.bodySmall?.copyWith(color: tokens.fgMuted),
@@ -481,11 +520,38 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 12),
           TextField(
             controller: _feedUrlController,
-            decoration: const InputDecoration(
-              labelText: '更新清单地址 (HTTPS latest.json)',
+            enabled: !updateBusy,
+            decoration: InputDecoration(
+              labelText: '自定义更新清单地址（留空则默认使用已鉴权服务器）',
+              hintText: store.updateFeedUrl,
+              suffixIcon:
+                  store.customUpdateFeedUrl.isNotEmpty
+                      ? IconButton(
+                        tooltip: '恢复默认服务器更新源',
+                        onPressed:
+                            updateBusy
+                                ? null
+                                : () {
+                                  _feedUrlController.clear();
+                                  store.setUpdateFeedUrl('');
+                                },
+                        icon: const Icon(Icons.restore_rounded, size: 18),
+                      )
+                      : null,
             ),
             onSubmitted: store.setUpdateFeedUrl,
           ),
+          if (_downloadingUpdate) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: _downloadProgress,
+                minHeight: 6,
+                backgroundColor: tokens.cardSurfaceElevated,
+              ),
+            ),
+          ],
           if (_updateMessage.isNotEmpty) ...[
             const SizedBox(height: 10),
             Text(
@@ -497,12 +563,26 @@ class _SettingsPageState extends State<SettingsPage> {
           ],
           if (_updateResult != null &&
               _updateResult!.updateAvailable &&
-              _updateResult!.manifest.windowsX64 != null &&
-              Platform.isWindows) ...[
-            const SizedBox(height: 10),
-            FilledButton(
-              onPressed: _checkingUpdate ? null : _downloadAndInstall,
-              child: Text('下载并安装 v${_updateResult!.manifest.version}'),
+              targetArtifact != null) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                FilledButton.icon(
+                  onPressed: updateBusy ? null : _downloadAndInstall,
+                  icon: const Icon(Icons.download_rounded, size: 18),
+                  label: Text(
+                    _verifiedDownloadedFile != null &&
+                            _verifiedDownloadedSha == targetArtifact.sha256
+                        ? '唤起系统安装 v${_updateResult!.manifest.version}'
+                        : '下载并安装 v${_updateResult!.manifest.version}',
+                  ),
+                ),
+                if (targetArtifact.size != null && targetArtifact.size! > 0)
+                  CountBadge(label: _formatSize(targetArtifact.size!)),
+              ],
             ),
           ],
         ],
@@ -602,22 +682,63 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  UpdateArtifact? _selectTargetArtifact(AccountStore store) {
+    final manifest = _updateResult?.manifest;
+    if (manifest == null) return null;
+    if (store.bridge.isDesktop) {
+      return manifest.windowsX64;
+    }
+    return manifest.selectAndroidArtifact(
+      _lastUpdateAuth?.abis ?? const ['arm64-v8a', 'armeabi-v7a'],
+    );
+  }
+
+  static String _formatSize(int bytes) {
+    final mb = bytes / (1024 * 1024);
+    if (mb >= 1) return '${mb.toStringAsFixed(1)} MB';
+    return '${(bytes / 1024).toStringAsFixed(0)} KB';
+  }
+
   Future<void> _checkUpdate() async {
     setState(() {
       _checkingUpdate = true;
       _updateMessage = '';
+      _downloadProgress = null;
     });
     try {
-      final url = _feedUrlController.text.trim();
-      await widget.store.setUpdateFeedUrl(url);
-      final res = await _checker.check(feedUrl: widget.store.updateFeedUrl);
+      await widget.store.setUpdateFeedUrl(_feedUrlController.text.trim());
+      UpdateAuthContext auth = const UpdateAuthContext();
+      try {
+        auth = await widget.store.bridge.getUpdateAuth();
+      } catch (_) {}
+      final feedUrl = widget.store.updateFeedUrl;
+      final res = await _checker.check(
+        feedUrl: feedUrl,
+        authToken: auth.token,
+        allowedAuthEndpoint: auth.endpoint,
+      );
       if (!mounted) return;
+      final artifact =
+          widget.store.bridge.isDesktop
+              ? res.manifest.windowsX64
+              : res.manifest.selectAndroidArtifact(auth.abis);
       setState(() {
+        _lastUpdateAuth = auth;
         _updateResult = res;
-        _updateMessage =
-            res.updateAvailable
-                ? '发现新版本 v${res.manifest.version}（当前 v${res.currentVersion}）'
-                : '当前已是最新版本 v${res.currentVersion}';
+        if (_verifiedDownloadedSha != (artifact?.sha256 ?? '')) {
+          _verifiedDownloadedFile = null;
+          _verifiedDownloadedSha = '';
+        }
+        if (res.updateAvailable) {
+          final sizeHint =
+              artifact?.size != null ? ' · ${_formatSize(artifact!.size!)}' : '';
+          _updateMessage =
+              artifact == null
+                  ? '发现新版本 v${res.manifest.version}，但当前平台暂无托管安装包'
+                  : '发现新版本 v${res.manifest.version}（当前 v${res.currentVersion}$sizeHint）';
+        } else {
+          _updateMessage = '当前已是最新版本 v${res.currentVersion}';
+        }
       });
     } catch (e) {
       if (!mounted) return;
@@ -632,19 +753,74 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _downloadAndInstall() async {
-    final artifact = _updateResult?.manifest.windowsX64;
-    if (artifact == null) return;
+    final res = _updateResult;
+    final artifact = _selectTargetArtifact(widget.store);
+    if (res == null || artifact == null) return;
+
     setState(() {
-      _checkingUpdate = true;
-      _updateMessage = '正在下载并校验 SHA-256…';
+      _downloadingUpdate = true;
+      _downloadProgress = null;
+      _updateMessage = '正在连接更新服务器…';
     });
+
     try {
-      final installer = await _checker.downloadAndVerify(artifact);
-      await _checker.installWindowsUpdate(installer, widget.store.bridge);
+      final auth = _lastUpdateAuth ?? await widget.store.bridge.getUpdateAuth();
+      File installerFile;
+      if (_verifiedDownloadedFile != null &&
+          _verifiedDownloadedFile!.existsSync() &&
+          _verifiedDownloadedSha == artifact.sha256) {
+        installerFile = _verifiedDownloadedFile!;
+      } else {
+        final targetDir =
+            (!widget.store.bridge.isDesktop && auth.cacheDir.isNotEmpty)
+                ? Directory(auth.cacheDir)
+                : null;
+        installerFile = await _checker.downloadAndVerify(
+          artifact,
+          targetDir: targetDir,
+          feedUri: res.feedUri,
+          serverEndpoint: auth.endpoint,
+          authToken: auth.token,
+          onProgress: (received, total) {
+            if (!mounted) return;
+            final ratio =
+                (total != null && total > 0)
+                    ? (received / total).clamp(0.0, 1.0)
+                    : null;
+            final pct = ratio != null ? ' ${(ratio * 100).toStringAsFixed(0)}%' : '';
+            final totalStr = total != null ? ' / ${_formatSize(total)}' : '';
+            setState(() {
+              _downloadProgress = ratio;
+              _updateMessage =
+                  '正在下载 ${_formatSize(received)}$totalStr$pct…';
+            });
+          },
+        );
+        _verifiedDownloadedFile = installerFile;
+        _verifiedDownloadedSha = artifact.sha256;
+      }
+
       if (!mounted) return;
       setState(() {
-        _updateMessage = '校验通过，正在启动安装程序…';
+        _downloadProgress = 1.0;
+        _updateMessage = 'SHA-256 校验通过，正在唤起系统安装窗口…';
       });
+
+      if (widget.store.bridge.isDesktop) {
+        await _checker.installWindowsUpdate(installerFile, widget.store.bridge);
+      } else {
+        final installRes = await _checker.installAndroidUpdate(
+          installerFile,
+          widget.store.bridge,
+        );
+        if (!mounted) return;
+        setState(() {
+          _updateMessage =
+              installRes.needsPermission
+                  ? '已打开系统“安装未知应用”授权页，开启权限后返回再次点击按钮即可安装。'
+                  : '已唤起系统安装窗口，请按提示完成升级。';
+        });
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -652,7 +828,9 @@ class _SettingsPageState extends State<SettingsPage> {
       });
     } finally {
       if (mounted) {
-        setState(() => _checkingUpdate = false);
+        setState(() {
+          _downloadingUpdate = false;
+        });
       }
     }
   }

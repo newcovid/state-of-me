@@ -429,11 +429,24 @@ void main() {
       await store.setAutoStart(true);
       expect(bridge.lastSavedSettings, isNotNull);
       expect(bridge.lastSavedSettings!['auto_start'], isTrue);
+      expect(bridge.lastSavedSettings!['auto_start_silent'], isFalse);
       if (Platform.isWindows) {
         final path = bridge.lastSavedSettings!['autostart_path'] as String?;
         expect(path, isNotNull);
         expect(path!.toLowerCase(), isNot(endsWith('stateofme.worker.exe')));
       }
+
+      await store.setAutoStartSilent(true);
+      expect(bridge.lastSavedSettings!['auto_start'], isTrue);
+      expect(bridge.lastSavedSettings!['auto_start_silent'], isTrue);
+      expect(store.state.autoStartSilent, isTrue);
+
+      // Default update feed points to authenticated server and migrates legacy GitHub default
+      expect(
+        store.updateFeedUrl,
+        'https://status.example.test/v1/updates/latest',
+      );
+      expect(store.usesAuthenticatedServerUpdates, isTrue);
     });
 
     test('BridgeException.isUnauthorized never misclassifies HTTP 409', () {

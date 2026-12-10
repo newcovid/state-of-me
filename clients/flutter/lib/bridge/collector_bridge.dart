@@ -58,6 +58,48 @@ class AccountMeResponse {
   final CollectorState state;
 }
 
+class UpdateAuthContext {
+  const UpdateAuthContext({
+    this.endpoint = '',
+    this.token = '',
+    this.platform = '',
+    this.arch = '',
+    this.abis = const [],
+    this.cacheDir = '',
+  });
+
+  final String endpoint;
+  final String token;
+  final String platform;
+  final String arch;
+  final List<String> abis;
+  final String cacheDir;
+
+  bool get hasAuth => endpoint.isNotEmpty && token.length >= 24;
+
+  factory UpdateAuthContext.fromJson(Map<String, dynamic> json) {
+    final rawAbis = json['abis'] as List? ?? const [];
+    return UpdateAuthContext(
+      endpoint: json['endpoint'] as String? ?? '',
+      token: json['token'] as String? ?? '',
+      platform: json['platform'] as String? ?? '',
+      arch: json['arch'] as String? ?? '',
+      abis: rawAbis.map((e) => e.toString()).where((e) => e.isNotEmpty).toList(growable: false),
+      cacheDir: json['cache_dir'] as String? ?? '',
+    );
+  }
+}
+
+class ApkInstallResult {
+  const ApkInstallResult({
+    required this.launched,
+    required this.needsPermission,
+  });
+
+  final bool launched;
+  final bool needsPermission;
+}
+
 abstract class CollectorBridge {
   bool get isDesktop;
   Stream<CollectorState> get stateStream;
@@ -117,6 +159,9 @@ abstract class CollectorBridge {
 
   Future<Map<String, dynamic>> getSettings();
   Future<Map<String, dynamic>> saveSettings(Map<String, dynamic> settings);
+
+  Future<UpdateAuthContext> getUpdateAuth();
+  Future<ApkInstallResult> installAndroidApk(String filePath);
 
   Future<void> dispose();
 }

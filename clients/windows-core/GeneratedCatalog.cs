@@ -16,7 +16,7 @@ public sealed record CatalogFieldMeta(
 
 public static class GeneratedCatalog
 {
-    public const string Version = "0.18.1";
+    public const string Version = "0.19.0";
 
     public static readonly IReadOnlyDictionary<string, string> GroupLabels = new Dictionary<string, string>
     {

@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
@@ -785,6 +786,25 @@ class CollectorBridge(context: Context) {
         return getSettings()
     }
 
+    fun getUpdateAuth(): Map<String, Any?> {
+        val session = NativeAccountStore.load(appContext)
+        val endpoint = str("url").ifBlank { session?.server.orEmpty() }
+        val token = when {
+            session != null && session.token.length >= 24 && (endpoint.isEmpty() || session.server == endpoint) -> session.token
+            !prefs.getBoolean("connection_invalid", false) && str("token").length >= 24 -> str("token")
+            else -> ""
+        }
+        val cacheDir = File(appContext.cacheDir, "updates").apply { mkdirs() }
+        return mapOf(
+            "endpoint" to endpoint,
+            "token" to token,
+            "platform" to "android",
+            "arch" to (Build.SUPPORTED_ABIS.firstOrNull() ?: ""),
+            "abis" to Build.SUPPORTED_ABIS.toList(),
+            "cache_dir" to cacheDir.absolutePath
+        )
+    }
+
     suspend fun dispatch(method: String, arguments: Map<String, Any?>? = null): Any? {
         val args = arguments ?: emptyMap()
         return when (method) {
@@ -836,6 +856,7 @@ class CollectorBridge(context: Context) {
             }
             "settings.get" -> getSettings()
             "settings.save" -> saveSettings(args)
+            "updates.auth" -> getUpdateAuth()
             else -> throw IllegalArgumentException("Unknown method: $method")
         }
     }

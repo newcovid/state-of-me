@@ -275,6 +275,8 @@ def bot_authorize(request, group_id):
 
 
 def info_payload():
+    from .routers import updates as updates_router
+
     options = raw_config().get("accounts", {})
     return {
         "registration": options.get("registration", False),
@@ -283,7 +285,8 @@ def info_payload():
         "scope_groups": scopes.CATALOG_GROUPS,
         "native_accounts": True,
         "sse": True,
-        'version': '0.18.1',
+        "hosted_updates": updates_router.has_hosted_manifest(),
+        'version': '0.19.0',
     }
 
 

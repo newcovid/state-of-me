@@ -617,6 +617,7 @@ class CollectorState {
     this.manualText = '',
     this.manualUntil = 0,
     this.autoStart = false,
+    this.autoStartSilent = false,
     this.enrollmentId = '',
     this.previewFresh = false,
     this.preview = const PreviewSnapshot(),
@@ -653,6 +654,7 @@ class CollectorState {
   final String manualText;
   final int manualUntil;
   final bool autoStart;
+  final bool autoStartSilent;
   final String enrollmentId;
   final bool previewFresh;
   final PreviewSnapshot preview;
@@ -715,6 +717,7 @@ class CollectorState {
       manualText: settings['manual_text'] as String? ?? '',
       manualUntil: _intVal(settings['manual_until']),
       autoStart: _boolVal(settings['auto_start']),
+      autoStartSilent: _boolVal(settings['auto_start_silent']),
       enrollmentId: settings['enrollment_id'] as String? ?? '',
       previewFresh: _boolVal(json['preview_fresh'], previewMap != null && !(previewMap['hidden'] == true)),
       preview: PreviewSnapshot.fromJson(previewMap),
@@ -856,12 +859,14 @@ class ServerInfo {
     required this.groups,
     required this.version,
     required this.sse,
+    this.hostedUpdates = false,
   });
 
   final bool registration;
   final List<String> groups;
   final String version;
   final bool sse;
+  final bool hostedUpdates;
 
   factory ServerInfo.fromJson(Map<String, dynamic> json) {
     return ServerInfo(
@@ -869,6 +874,7 @@ class ServerInfo {
       groups: _stringList(json['groups']),
       version: json['version'] as String? ?? '',
       sse: _boolVal(json['sse']),
+      hostedUpdates: _boolVal(json['hosted_updates']),
     );
   }
 }

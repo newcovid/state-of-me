@@ -7,14 +7,26 @@
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
+  std::vector<std::string> command_line_arguments =
+      GetCommandLineArguments();
+  bool start_hidden = false;
+  for (const auto& arg : command_line_arguments) {
+    if (arg == "--silent" || arg == "--minimized" || arg == "--tray") {
+      start_hidden = true;
+      break;
+    }
+  }
+
   HANDLE instance_mutex =
       ::CreateMutexW(nullptr, TRUE, L"Local\\StateOfMe.Desktop");
   if (instance_mutex != nullptr && ::GetLastError() == ERROR_ALREADY_EXISTS) {
-    HANDLE wake_event =
-        ::OpenEventW(EVENT_MODIFY_STATE, FALSE, L"Local\\StateOfMe.Show");
-    if (wake_event != nullptr) {
-      ::SetEvent(wake_event);
-      ::CloseHandle(wake_event);
+    if (!start_hidden) {
+      HANDLE wake_event =
+          ::OpenEventW(EVENT_MODIFY_STATE, FALSE, L"Local\\StateOfMe.Show");
+      if (wake_event != nullptr) {
+        ::SetEvent(wake_event);
+        ::CloseHandle(wake_event);
+      }
     }
     ::CloseHandle(instance_mutex);
     return EXIT_SUCCESS;
@@ -35,12 +47,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   flutter::DartProject project(L"data");
 
-  std::vector<std::string> command_line_arguments =
-      GetCommandLineArguments();
-
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
-  FlutterWindow window(project, wake_event);
+  FlutterWindow window(project, wake_event, start_hidden);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1180, 760);
   if (!window.Create(L"State of Me", origin, size)) {

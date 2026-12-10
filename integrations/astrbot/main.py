@@ -151,7 +151,7 @@ def _resolve_card_options(cfg: dict[str, Any], binding: dict[str, Any]) -> tuple
     return bool(enabled), str(theme or 'dark'), str(seed or 'indigo_slate')
 
 
-@register("state_of_me", "State of Me contributors", "Read identity-bound personal presence", "0.18.1")
+@register("state_of_me", "State of Me contributors", "Read identity-bound personal presence", "0.19.0")
 class StateOfMe(Star):
     def __init__(self, context: Context):
         super().__init__(context)

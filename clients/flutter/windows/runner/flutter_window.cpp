@@ -9,10 +9,12 @@ constexpr UINT kWmWakeExistingInstance = WM_APP + 1;
 }
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project,
-                             HANDLE wake_event)
+                             HANDLE wake_event,
+                             bool start_hidden)
     : project_(project),
       wake_event_(wake_event),
-      wake_wait_handle_(nullptr) {}
+      wake_wait_handle_(nullptr),
+      start_hidden_(start_hidden) {}
 
 FlutterWindow::~FlutterWindow() {
   if (wake_wait_handle_ != nullptr) {
@@ -53,7 +55,9 @@ bool FlutterWindow::OnCreate() {
   }
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
+    if (!start_hidden_) {
+      this->Show();
+    }
   });
 
   // Flutter can complete the first frame before the "show window" callback is

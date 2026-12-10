@@ -113,17 +113,44 @@ begin
   end;
 end;
 
+function SettingsHasAutoStartSilent(): Boolean;
+var
+  SettingsPath: String;
+  RawText: AnsiString;
+  Normalized: String;
+begin
+  Result := False;
+  SettingsPath := ExpandConstant('{localappdata}\StateOfMe\settings.json');
+  if not FileExists(SettingsPath) then
+    Exit;
+  if LoadStringFromFile(SettingsPath, RawText) then
+  begin
+    Normalized := Lowercase(String(RawText));
+    StringChangeEx(Normalized, ' ', '', True);
+    StringChangeEx(Normalized, #9, '', True);
+    StringChangeEx(Normalized, #13, '', True);
+    StringChangeEx(Normalized, #10, '', True);
+    Result := Pos('"autostartsilent":true', Normalized) > 0;
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ExeTarget: String;
+  ExistingRun: String;
   HasExistingRun: Boolean;
+  UseSilent: Boolean;
 begin
   if CurStep = ssPostInstall then
   begin
-    HasExistingRun := RegValueExists(HKEY_CURRENT_USER, RunSubkey, RunValueName);
+    ExistingRun := '';
+    HasExistingRun := RegQueryStringValue(HKEY_CURRENT_USER, RunSubkey, RunValueName, ExistingRun);
     if WizardIsTaskSelected('autostart') or HasExistingRun or SettingsHasAutoStart() then
     begin
+      UseSilent := SettingsHasAutoStartSilent() or (Pos('--silent', Lowercase(ExistingRun)) > 0);
       ExeTarget := '"' + ExpandConstant('{app}\StateOfMe.exe') + '"';
+      if UseSilent then
+        ExeTarget := ExeTarget + ' --silent';
       RegWriteStringValue(HKEY_CURRENT_USER, RunSubkey, RunValueName, ExeTarget);
     end;
   end;

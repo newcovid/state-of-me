@@ -340,6 +340,23 @@ class AndroidChannelBridge implements CollectorBridge {
   }
 
   @override
+  Future<UpdateAuthContext> getUpdateAuth() async {
+    final res = normalizeJsonMap(await _invoke<dynamic>('updates.auth'));
+    return UpdateAuthContext.fromJson(res);
+  }
+
+  @override
+  Future<ApkInstallResult> installAndroidApk(String filePath) async {
+    final res = normalizeJsonMap(
+      await _invoke<dynamic>('updates.install_apk', {'path': filePath}),
+    );
+    return ApkInstallResult(
+      launched: res['launched'] == true,
+      needsPermission: res['needs_permission'] == true,
+    );
+  }
+
+  @override
   Future<void> dispose() async {
     await _eventSub?.cancel();
     await _stateController.close();

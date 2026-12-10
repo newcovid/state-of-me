@@ -8,9 +8,13 @@ import 'package:window_manager/window_manager.dart';
 import '../state/account_store.dart';
 
 class DesktopLifecycleService with WindowListener, TrayListener {
-  DesktopLifecycleService({required this.store});
+  DesktopLifecycleService({
+    required this.store,
+    this.startSilent = false,
+  });
 
   final AccountStore store;
+  final bool startSilent;
 
   String _currentIconName = '';
   bool _initialized = false;
@@ -30,8 +34,12 @@ class DesktopLifecycleService with WindowListener, TrayListener {
       );
       await windowManager.waitUntilReadyToShow(windowOptions, () async {
         await windowManager.setPreventClose(true);
-        await windowManager.show();
-        await windowManager.focus();
+        if (startSilent) {
+          await windowManager.hide();
+        } else {
+          await windowManager.show();
+          await windowManager.focus();
+        }
       });
       windowManager.addListener(this);
     } catch (_) {

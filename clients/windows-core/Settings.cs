@@ -62,6 +62,7 @@ public sealed class Settings
     public long Sequence { get; set; }
     public bool Enabled { get; set; }
     public bool AutoStart { get; set; }
+    public bool AutoStartSilent { get; set; }
     public static string Folder =>
         Environment.GetEnvironmentVariable("SOM_STATE_DIR") is { Length: > 0 } dir
             ? dir

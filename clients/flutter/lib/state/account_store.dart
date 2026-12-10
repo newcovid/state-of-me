@@ -36,7 +36,7 @@ class AccountStore extends ChangeNotifier {
   SeedPreset _seedPreset;
   bool _useDynamicColor = false;
   bool _minimizeToTray = true;
-  String _updateFeedUrl = UpdateChecker.defaultLatestUrl;
+  String _customUpdateFeedUrl = '';
 
   bool _busy = false;
   bool _initialized = false;
@@ -57,7 +57,20 @@ class AccountStore extends ChangeNotifier {
   SeedPreset get seedPreset => _seedPreset;
   bool get useDynamicColor => _useDynamicColor;
   bool get minimizeToTray => _minimizeToTray;
-  String get updateFeedUrl => _updateFeedUrl;
+  String get customUpdateFeedUrl => _customUpdateFeedUrl;
+
+  String get serverEndpointForUpdates =>
+      _state.endpoint.isNotEmpty ? _state.endpoint : _state.nativeEndpoint;
+
+  bool get usesAuthenticatedServerUpdates =>
+      _customUpdateFeedUrl.isEmpty && serverEndpointForUpdates.isNotEmpty;
+
+  String get updateFeedUrl {
+    if (_customUpdateFeedUrl.isNotEmpty) return _customUpdateFeedUrl;
+    final ep = serverEndpointForUpdates;
+    if (ep.isNotEmpty) return UpdateChecker.serverFeedUrl(ep);
+    return UpdateChecker.defaultLatestUrl;
+  }
 
   bool get busy => _busy;
   bool get initialized => _initialized;
@@ -118,9 +131,14 @@ class AccountStore extends ChangeNotifier {
     if (add['minimize_to_tray'] is bool) {
       _minimizeToTray = add['minimize_to_tray'] as bool;
     }
-    if (add['update_feed_url'] is String &&
-        (add['update_feed_url'] as String).isNotEmpty) {
-      _updateFeedUrl = add['update_feed_url'] as String;
+    if (add['update_feed_url'] is String) {
+      final saved = (add['update_feed_url'] as String).trim();
+      // Migrate legacy hardcoded GitHub default back to authenticated server default.
+      if (saved.isEmpty || saved == UpdateChecker.defaultLatestUrl) {
+        _customUpdateFeedUrl = '';
+      } else {
+        _customUpdateFeedUrl = saved;
+      }
     }
     scopeEditor.syncRemoteProfile(_profile, accountIdentity);
     notifyListeners();
@@ -157,30 +175,66 @@ class AccountStore extends ChangeNotifier {
   }
 
   Future<void> setUpdateFeedUrl(String url) async {
-    _updateFeedUrl =
-        url.trim().isEmpty ? UpdateChecker.defaultLatestUrl : url.trim();
+    final trimmed = url.trim();
+    final serverDefault = UpdateChecker.serverFeedUrl(serverEndpointForUpdates);
+    if (trimmed.isEmpty ||
+        (serverDefault.isNotEmpty && trimmed == serverDefault)) {
+      _customUpdateFeedUrl = '';
+      notifyListeners();
+      await _saveAdditionalSetting({'update_feed_url': null});
+      return;
+    }
+    _customUpdateFeedUrl = trimmed;
     notifyListeners();
-    await _saveAdditionalSetting({'update_feed_url': _updateFeedUrl});
+    await _saveAdditionalSetting({'update_feed_url': _customUpdateFeedUrl});
+  }
+
+  String? _resolveWindowsAutoStartPath() {
+    if (!Platform.isWindows) return null;
+    final exe = Platform.resolvedExecutable;
+    final lower = exe.toLowerCase();
+    if (lower.endsWith('stateofme.exe')) {
+      return exe;
+    }
+    final sibling = File(
+      '${File(exe).parent.path}${Platform.pathSeparator}StateOfMe.exe',
+    );
+    if (sibling.existsSync()) {
+      return sibling.path;
+    }
+    if (!lower.endsWith('stateofme.worker.exe')) {
+      return exe;
+    }
+    return null;
   }
 
   Future<void> setAutoStart(bool enabled) async {
     try {
-      final params = <String, dynamic>{'auto_start': enabled};
-      if (Platform.isWindows) {
-        final exe = Platform.resolvedExecutable;
-        final lower = exe.toLowerCase();
-        if (lower.endsWith('stateofme.exe')) {
-          params['autostart_path'] = exe;
-        } else {
-          final sibling = File(
-            '${File(exe).parent.path}${Platform.pathSeparator}StateOfMe.exe',
-          );
-          if (sibling.existsSync()) {
-            params['autostart_path'] = sibling.path;
-          } else if (!lower.endsWith('stateofme.worker.exe')) {
-            params['autostart_path'] = exe;
-          }
-        }
+      final params = <String, dynamic>{
+        'auto_start': enabled,
+        'auto_start_silent': _state.autoStartSilent,
+      };
+      final path = _resolveWindowsAutoStartPath();
+      if (path != null) {
+        params['autostart_path'] = path;
+      }
+      await bridge.saveSettings(params);
+      _applyState(await bridge.getState());
+    } catch (e) {
+      _notice = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> setAutoStartSilent(bool silent) async {
+    try {
+      final params = <String, dynamic>{
+        'auto_start': _state.autoStart,
+        'auto_start_silent': silent,
+      };
+      final path = _resolveWindowsAutoStartPath();
+      if (path != null) {
+        params['autostart_path'] = path;
       }
       await bridge.saveSettings(params);
       _applyState(await bridge.getState());

@@ -14,7 +14,8 @@ class FlutterWindow : public Win32Window {
  public:
   // Creates a new FlutterWindow hosting a Flutter view running |project|.
   explicit FlutterWindow(const flutter::DartProject& project,
-                         HANDLE wake_event = nullptr);
+                         HANDLE wake_event = nullptr,
+                         bool start_hidden = false);
   virtual ~FlutterWindow();
 
  protected:
@@ -32,6 +33,7 @@ class FlutterWindow : public Win32Window {
 
   HANDLE wake_event_;
   HANDLE wake_wait_handle_;
+  bool start_hidden_;
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;

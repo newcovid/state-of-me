@@ -69,8 +69,8 @@ android {
         applicationId = "io.github.stateofme"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1801
-        versionName = "0.18.1"
+        versionCode = 1900
+        versionName = "0.19.0"
     }
 
     signingConfigs {
@@ -115,6 +115,7 @@ kotlin {
 
 dependencies {
     implementation(project(":collector"))
+    implementation("androidx.core:core:1.15.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 }
 

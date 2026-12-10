@@ -7,6 +7,7 @@ import 'package:state_of_me/main.dart';
 import 'package:state_of_me/services/update_checker.dart';
 import 'package:state_of_me/theme/flclash_theme.dart';
 import 'package:state_of_me/widgets/common_card.dart';
+import 'package:state_of_me/widgets/flclash_sidebar.dart';
 
 void main() {
   group('FlClash Theme', () {
@@ -73,13 +74,13 @@ void main() {
   });
 
   group('AdaptiveShell Breakpoints', () {
-    testWidgets('width >= 720 renders NavigationRail without NavigationBar/FAB', (
+    testWidgets('width >= 720 renders FlClashSidebar without NavigationBar/FAB', (
       tester,
     ) async {
       final bridge = MockCollectorBridge(isDesktop: true);
       addTearDown(bridge.dispose);
 
-      await tester.binding.setSurfaceSize(const Size(1024, 720));
+      await tester.binding.setSurfaceSize(const Size(1180, 760));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       final updateChecker = UpdateChecker(
@@ -96,35 +97,38 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.byType(FlClashSidebar), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
       expect(find.byType(FloatingActionButton), findsNothing);
 
-      // Compact FlClash NavigationRail by default (~74px, never bloated 256px)
-      final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-      expect(rail.extended, isFalse);
-      expect(rail.minWidth, 74);
-      expect(rail.minExtendedWidth, 164);
-      final compactRailSize = tester.getSize(find.byType(NavigationRail));
-      expect(compactRailSize.width, lessThanOrEqualTo(84));
+      // Compact FlClash sidebar by default (64px) and pinned icon x-position
+      final compactSize = tester.getSize(find.byType(FlClashSidebar));
+      expect(compactSize.width, closeTo(FlClashSidebar.compactWidth, 0.5));
+      final iconLeftBefore =
+          tester.getTopLeft(find.byIcon(Icons.dashboard_rounded)).dx;
 
-      // Expanding rail stays compact (<= 190px) and toggles cleanly
+      // Smoothly expands to 184px while keeping icon pinned at exact same X
       await tester.tap(find.byTooltip('展开导航栏'));
       await tester.pumpAndSettle();
-      final expandedRail = tester.widget<NavigationRail>(
-        find.byType(NavigationRail),
-      );
-      expect(expandedRail.extended, isTrue);
       expect(
-        tester.getSize(find.byType(NavigationRail)).width,
-        lessThanOrEqualTo(190),
+        tester.getSize(find.byType(FlClashSidebar)).width,
+        closeTo(FlClashSidebar.expandedWidth, 0.5),
       );
+      final iconLeftAfter =
+          tester.getTopLeft(find.byIcon(Icons.dashboard_rounded)).dx;
+      expect(iconLeftAfter, closeTo(iconLeftBefore, 0.1));
+
+      // Collapses back to 64px cleanly
       await tester.tap(find.byTooltip('收起导航栏'));
       await tester.pumpAndSettle();
+      expect(
+        tester.getSize(find.byType(FlClashSidebar)).width,
+        closeTo(FlClashSidebar.compactWidth, 0.5),
+      );
 
-      // Visit every desktop tab to ensure all BentoRow grids lay out cleanly
-      for (final tab in const ['采集', '分享', '设置']) {
-        await tester.tap(find.text(tab));
+      // Visit every desktop tab to ensure elastic indicator & BentoRow grids work
+      for (final idx in const [1, 2, 3]) {
+        await tester.tap(find.byKey(ValueKey('sidebar_dest_$idx')));
         await tester.pumpAndSettle();
         expect(find.byType(BentoRow), findsWidgets);
       }
@@ -136,6 +140,44 @@ void main() {
 
       final theme = Theme.of(tester.element(find.byType(Scaffold).first));
       expect(theme.scaffoldBackgroundColor, const Color(0xFF000000));
+    });
+
+    testWidgets('narrow desktop (720..959) expands sidebar as overlay drawer', (
+      tester,
+    ) async {
+      final bridge = MockCollectorBridge(isDesktop: true);
+      addTearDown(bridge.dispose);
+      final updateChecker = UpdateChecker(
+        client: MockClient((_) async => http.Response('{}', 200)),
+      );
+      addTearDown(updateChecker.close);
+
+      await tester.binding.setSurfaceSize(const Size(820, 720));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        StateOfMeApp(
+          bridge: bridge,
+          enableDesktopLifecycle: false,
+          updateChecker: updateChecker,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getSize(find.byType(FlClashSidebar)).width,
+        closeTo(FlClashSidebar.compactWidth, 0.5),
+      );
+      await tester.tap(find.byTooltip('展开导航栏'));
+      await tester.pumpAndSettle();
+      // Inline sidebar stays compact while overlay drawer opens above content
+      expect(
+        tester.getSize(find.byType(FlClashSidebar)).width,
+        closeTo(FlClashSidebar.compactWidth, 0.5),
+      );
+      expect(find.byTooltip('收起导航栏'), findsOneWidget);
+      await tester.tap(find.byTooltip('收起导航栏'));
+      await tester.pumpAndSettle();
     });
 
     testWidgets('width < 720 renders NavigationBar, SliverAppBar, and Sync FAB', (

@@ -10,6 +10,7 @@ import '../services/desktop_lifecycle.dart';
 import '../services/update_checker.dart';
 import '../state/account_store.dart';
 import '../theme/flclash_theme.dart';
+import '../widgets/flclash_sidebar.dart';
 
 class AdaptiveShell extends StatefulWidget {
   const AdaptiveShell({
@@ -31,11 +32,27 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
   int _selectedIndex = 0;
   bool _railExtended = false;
 
-  static const _destinations = <(String label, IconData icon, IconData active)>[
-    ('概览', Icons.dashboard_outlined, Icons.dashboard_rounded),
-    ('采集', Icons.tune_outlined, Icons.tune_rounded),
-    ('分享', Icons.share_outlined, Icons.share_rounded),
-    ('设置', Icons.settings_outlined, Icons.settings_rounded),
+  static const _destinations = <FlClashSidebarDestination>[
+    FlClashSidebarDestination(
+      label: '概览',
+      icon: Icons.dashboard_outlined,
+      selectedIcon: Icons.dashboard_rounded,
+    ),
+    FlClashSidebarDestination(
+      label: '采集',
+      icon: Icons.tune_outlined,
+      selectedIcon: Icons.tune_rounded,
+    ),
+    FlClashSidebarDestination(
+      label: '分享',
+      icon: Icons.share_outlined,
+      selectedIcon: Icons.share_rounded,
+    ),
+    FlClashSidebarDestination(
+      label: '设置',
+      icon: Icons.settings_outlined,
+      selectedIcon: Icons.settings_rounded,
+    ),
   ];
 
   void _cycleThemeMode() {
@@ -83,19 +100,22 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
         return LayoutBuilder(
           builder: (context, constraints) {
             final isWide = constraints.maxWidth >= 720;
+            final canExpandInline = constraints.maxWidth >= 960;
             if (isWide) {
               return Scaffold(
                 body: Row(
                   children: [
-                    _DesktopNavigationRail(
+                    FlClashSidebar(
+                      destinations: _destinations,
                       selectedIndex: _selectedIndex,
-                      extended: _railExtended,
+                      expanded: _railExtended,
+                      canExpandInline: canExpandInline,
                       themeMode: widget.store.themeMode,
                       healthColor: _healthColor(tokens),
                       healthLabel: state.enabled ? '正在同步' : '已暂停',
                       onDestinationSelected:
                           (i) => setState(() => _selectedIndex = i),
-                      onToggleExtended:
+                      onToggleExpanded:
                           () => setState(() => _railExtended = !_railExtended),
                       onCycleTheme: _cycleThemeMode,
                     ),
@@ -104,7 +124,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                       child: Column(
                         children: [
                           _DesktopHeaderBar(
-                            title: _destinations[_selectedIndex].$1,
+                            title: _destinations[_selectedIndex].label,
                             statusText: state.status,
                             healthColor: _healthColor(tokens),
                             lifecycle: widget.desktopLifecycle,
@@ -154,7 +174,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                         bottom: 14,
                       ),
                       title: Text(
-                        _destinations[_selectedIndex].$1,
+                        _destinations[_selectedIndex].label,
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           color: tokens.fg,
                           fontWeight: FontWeight.w700,
@@ -236,11 +256,11 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                 onDestinationSelected:
                     (i) => setState(() => _selectedIndex = i),
                 destinations: [
-                  for (final (label, icon, active) in _destinations)
+                  for (final dest in _destinations)
                     NavigationDestination(
-                      icon: Icon(icon),
-                      selectedIcon: Icon(active),
-                      label: label,
+                      icon: Icon(dest.icon),
+                      selectedIcon: Icon(dest.selectedIcon),
+                      label: dest.label,
                     ),
                 ],
               ),
@@ -248,197 +268,6 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
           },
         );
       },
-    );
-  }
-}
-
-class _DesktopNavigationRail extends StatelessWidget {
-  const _DesktopNavigationRail({
-    required this.selectedIndex,
-    required this.extended,
-    required this.themeMode,
-    required this.healthColor,
-    required this.healthLabel,
-    required this.onDestinationSelected,
-    required this.onToggleExtended,
-    required this.onCycleTheme,
-  });
-
-  final int selectedIndex;
-  final bool extended;
-  final ThemeModeOption themeMode;
-  final Color healthColor;
-  final String healthLabel;
-  final ValueChanged<int> onDestinationSelected;
-  final VoidCallback onToggleExtended;
-  final VoidCallback onCycleTheme;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = FlClashTheme.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    return NavigationRail(
-      extended: extended,
-      minWidth: 74,
-      minExtendedWidth: 164,
-      labelType:
-          extended
-              ? NavigationRailLabelType.none
-              : NavigationRailLabelType.all,
-      groupAlignment: -1.0,
-      selectedIndex: selectedIndex,
-      onDestinationSelected: onDestinationSelected,
-      leading: Padding(
-        padding: EdgeInsets.fromLTRB(
-          extended ? 12 : 8,
-          12,
-          extended ? 8 : 8,
-          12,
-        ),
-        child:
-            extended
-                ? SizedBox(
-                  width: 144,
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: scheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Icon(
-                          Icons.radar_rounded,
-                          color: scheme.onPrimaryContainer,
-                          size: 16,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'State of Me',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.labelLarge
-                              ?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                color: tokens.fg,
-                              ),
-                        ),
-                      ),
-                      const SizedBox(width: 2),
-                      IconButton(
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints.tightFor(
-                          width: 28,
-                          height: 28,
-                        ),
-                        tooltip: '收起导航栏',
-                        onPressed: onToggleExtended,
-                        icon: const Icon(Icons.menu_open_rounded, size: 17),
-                      ),
-                    ],
-                  ),
-                )
-                : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    InkWell(
-                      onTap: onToggleExtended,
-                      borderRadius: BorderRadius.circular(11),
-                      child: Tooltip(
-                        message: '展开导航栏',
-                        child: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: scheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(11),
-                          ),
-                          child: Icon(
-                            Icons.radar_rounded,
-                            color: scheme.onPrimaryContainer,
-                            size: 20,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                  ],
-                ),
-      ),
-      trailing: Expanded(
-        child: Align(
-          alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Tooltip(
-                  message: '服务健康状态：$healthLabel',
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: extended ? 10 : 8,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: tokens.cardSurfaceElevated,
-                      borderRadius: BorderRadius.circular(tokens.chipRadius),
-                      border: Border.all(color: tokens.border),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: healthColor,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        if (extended) ...[
-                          const SizedBox(width: 6),
-                          Text(
-                            healthLabel,
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(color: tokens.fgMuted),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: '主题：${themeMode.label}',
-                  onPressed: onCycleTheme,
-                  icon: Icon(
-                    switch (themeMode) {
-                      ThemeModeOption.light => Icons.light_mode_rounded,
-                      ThemeModeOption.dark => Icons.dark_mode_rounded,
-                      ThemeModeOption.pureBlack => Icons.contrast_rounded,
-                    },
-                    size: 20,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      destinations: [
-        for (final (label, icon, active) in _AdaptiveShellState._destinations)
-          NavigationRailDestination(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            icon: Icon(icon, size: 21),
-            selectedIcon: Icon(active, size: 21),
-            label: Text(label),
-          ),
-      ],
     );
   }
 }

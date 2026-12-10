@@ -82,5 +82,86 @@ void main() {
         throwsStateError,
       );
     });
+
+    test('attaches Bearer token only for matching authenticated server origin and resolves hosted Android APK', () async {
+      final apkBytes = utf8.encode('PK-fake-arm64-apk-content-for-streaming-hash' * 16);
+      final apkDigest = UpdateChecker.sha256Hex(apkBytes);
+      final seenAuth = <String, String?>{};
+
+      final client = MockClient((req) async {
+        seenAuth[req.url.toString()] = req.headers['Authorization'];
+        if (req.url.toString() == 'https://mchaut.top/presence/v1/updates/latest') {
+          if (req.headers['Authorization'] != 'Bearer som_account_secret_token_123456') {
+            return http.Response('unauthorized', 401);
+          }
+          return http.Response(
+            jsonEncode({
+              'version': '0.19.0',
+              'published_at': '2026-12-10T10:00:00Z',
+              'hosted': true,
+              'android': {
+                'arm64-v8a': {
+                  'filename': 'state-of-me-android-v0.19.0-arm64-v8a.apk',
+                  'path': '/v1/updates/download/state-of-me-android-v0.19.0-arm64-v8a.apk',
+                  'size': apkBytes.length,
+                  'sha256': apkDigest,
+                },
+              },
+            }),
+            200,
+          );
+        }
+        if (req.url.toString() ==
+            'https://mchaut.top/presence/v1/updates/download/state-of-me-android-v0.19.0-arm64-v8a.apk') {
+          if (req.headers['Authorization'] != 'Bearer som_account_secret_token_123456') {
+            return http.Response('unauthorized', 401);
+          }
+          return http.Response.bytes(apkBytes, 200);
+        }
+        return http.Response(
+          jsonEncode({'version': '0.19.0', 'published_at': '2026-12-10T10:00:00Z'}),
+          200,
+        );
+      });
+
+      final checker = UpdateChecker(client: client);
+      addTearDown(checker.close);
+
+      // Never leaks auth token to a third-party host like github.com
+      await checker.check(
+        feedUrl: UpdateChecker.defaultLatestUrl,
+        currentVersion: '0.18.1',
+        authToken: 'som_account_secret_token_123456',
+        allowedAuthEndpoint: 'https://mchaut.top/presence',
+      );
+      expect(seenAuth[UpdateChecker.defaultLatestUrl], isNull);
+
+      // Authenticated server check + streaming download + SHA-256 + progress
+      final res = await checker.check(
+        feedUrl: UpdateChecker.serverFeedUrl('https://mchaut.top/presence'),
+        currentVersion: '0.18.1',
+        authToken: 'som_account_secret_token_123456',
+        allowedAuthEndpoint: 'https://mchaut.top/presence',
+      );
+      expect(res.updateAvailable, isTrue);
+      expect(res.authenticatedServer, isTrue);
+      final apkArtifact = res.manifest.selectAndroidArtifact(const ['arm64-v8a', 'armeabi-v7a']);
+      expect(apkArtifact, isNotNull);
+
+      final tmpDir = await Directory.systemTemp.createTemp('som_apk_upd_');
+      addTearDown(() => tmpDir.delete(recursive: true));
+      final progressEvents = <int>[];
+      final apkFile = await checker.downloadAndVerify(
+        apkArtifact!,
+        targetDir: tmpDir,
+        feedUri: res.feedUri,
+        serverEndpoint: 'https://mchaut.top/presence',
+        authToken: 'som_account_secret_token_123456',
+        onProgress: (received, _) => progressEvents.add(received),
+      );
+      expect(apkFile.path.endsWith('state-of-me-android-v0.19.0-arm64-v8a.apk'), isTrue);
+      expect(await apkFile.length(), apkBytes.length);
+      expect(progressEvents.last, apkBytes.length);
+    });
   });
 }

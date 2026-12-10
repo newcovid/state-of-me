@@ -2,7 +2,11 @@ package io.github.stateofme
 
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -12,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.io.File
 
 class MainActivity : FlutterActivity() {
     companion object {
@@ -60,6 +65,37 @@ class MainActivity : FlutterActivity() {
                 }
                 @Suppress("DEPRECATION")
                 startActivityForResult(intent, REQUEST_DOCUMENT_TREE)
+                return@setMethodCallHandler
+            }
+
+            if (call.method == "updates.install_apk") {
+                try {
+                    val path = (args?.get("path") as? String)?.trim().orEmpty()
+                    val updatesRoot = File(cacheDir, "updates").canonicalFile
+                    val apkFile = File(path).canonicalFile
+                    if (!apkFile.isFile || !apkFile.name.endsWith(".apk", ignoreCase = true) || apkFile.parentFile != updatesRoot) {
+                        result.error("invalid_apk", "无效的安装包路径", null)
+                        return@setMethodCallHandler
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+                        val permIntent = Intent(
+                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:$packageName")
+                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(permIntent)
+                        result.success(mapOf("launched" to false, "needs_permission" to true))
+                        return@setMethodCallHandler
+                    }
+                    val contentUri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apkFile)
+                    val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(contentUri, "application/vnd.android.package-archive")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    startActivity(installIntent)
+                    result.success(mapOf("launched" to true, "needs_permission" to false))
+                } catch (err: Exception) {
+                    result.error("install_apk_failed", err.message ?: "无法唤起系统安装器", null)
+                }
                 return@setMethodCallHandler
             }
 

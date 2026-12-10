@@ -6,4 +6,4 @@ $apkOut = "$PSScriptRoot/build/outputs/apk/release/StateOfMeAndroid-release.apk"
 if (-not (Test-Path -LiteralPath $apkOut)) {
     throw "Expected release APK not found: $apkOut"
 }
-Copy-Item -LiteralPath $apkOut -Destination "$PSScriptRoot/build/state-of-me-0.18.1.apk" -Force
+Copy-Item -LiteralPath $apkOut -Destination "$PSScriptRoot/build/state-of-me-0.19.0.apk" -Force

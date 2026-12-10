@@ -514,6 +514,17 @@ class WindowsRpcBridge implements CollectorBridge {
   }
 
   @override
+  Future<UpdateAuthContext> getUpdateAuth() async {
+    final res = normalizeJsonMap(await _call('updates.auth'));
+    return UpdateAuthContext.fromJson(res);
+  }
+
+  @override
+  Future<ApkInstallResult> installAndroidApk(String filePath) async {
+    return const ApkInstallResult(launched: false, needsPermission: false);
+  }
+
+  @override
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;

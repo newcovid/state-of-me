@@ -92,7 +92,7 @@ class MockCollectorBridge implements CollectorBridge {
            const ServerInfo(
              registration: true,
              groups: ['10001', '10002'],
-             version: '0.18.1',
+             version: '0.19.0',
              sse: true,
            ),
        _usageHistory =
@@ -142,6 +142,11 @@ class MockCollectorBridge implements CollectorBridge {
   RecoveryInfo? _recovery;
   bool nextScopeConflict = false;
   int callCount = 0;
+  String mockAuthToken = 'som_account_mock_token_1234567890abcdef';
+  List<String> mockAndroidAbis = const ['arm64-v8a', 'armeabi-v7a'];
+  String mockUpdateCacheDir = '';
+  String? lastInstalledApkPath;
+  bool mockNeedsInstallPermission = false;
 
   void pushState(CollectorState next) {
     _state = next;
@@ -583,6 +588,7 @@ class MockCollectorBridge implements CollectorBridge {
     return {
       'endpoint': _state.endpoint,
       'auto_start': _state.autoStart,
+      'auto_start_silent': _state.autoStartSilent,
       'additional_settings': _state.additionalSettings,
     };
   }
@@ -605,6 +611,8 @@ class MockCollectorBridge implements CollectorBridge {
       nativeEndpoint: _state.nativeEndpoint,
       hasAccountSession: _state.hasAccountSession,
       autoStart: (settings['auto_start'] as bool?) ?? _state.autoStart,
+      autoStartSilent:
+          (settings['auto_start_silent'] as bool?) ?? _state.autoStartSilent,
       collection: _state.collection,
       previewFresh: _state.previewFresh,
       preview: _state.preview,
@@ -613,6 +621,28 @@ class MockCollectorBridge implements CollectorBridge {
     );
     pushState(_state);
     return getSettings();
+  }
+
+  @override
+  Future<UpdateAuthContext> getUpdateAuth() async {
+    return UpdateAuthContext(
+      endpoint:
+          _state.endpoint.isNotEmpty ? _state.endpoint : _state.nativeEndpoint,
+      token: mockAuthToken,
+      platform: isDesktop ? 'windows' : 'android',
+      arch: isDesktop ? 'x64' : (mockAndroidAbis.isNotEmpty ? mockAndroidAbis.first : ''),
+      abis: isDesktop ? const [] : mockAndroidAbis,
+      cacheDir: mockUpdateCacheDir,
+    );
+  }
+
+  @override
+  Future<ApkInstallResult> installAndroidApk(String filePath) async {
+    lastInstalledApkPath = filePath;
+    return ApkInstallResult(
+      launched: !mockNeedsInstallPermission,
+      needsPermission: mockNeedsInstallPermission,
+    );
   }
 
   @override

@@ -15,9 +15,12 @@ import 'state/account_store.dart';
 import 'state/scope_editor_store.dart';
 import 'theme/flclash_theme.dart';
 
-void main() {
+void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const StateOfMeApp());
+  final startSilent = args.any(
+    (arg) => arg == '--silent' || arg == '--minimized' || arg == '--tray',
+  );
+  runApp(StateOfMeApp(startSilent: startSilent));
 }
 
 class StateOfMeApp extends StatefulWidget {
@@ -25,11 +28,13 @@ class StateOfMeApp extends StatefulWidget {
     super.key,
     this.bridge,
     this.enableDesktopLifecycle = true,
+    this.startSilent = false,
     this.updateChecker,
   });
 
   final CollectorBridge? bridge;
   final bool enableDesktopLifecycle;
+  final bool startSilent;
   final UpdateChecker? updateChecker;
 
   @override
@@ -55,7 +60,10 @@ class _StateOfMeAppState extends State<StateOfMeApp> {
     );
     unawaited(_accountStore.initialize());
     if (widget.enableDesktopLifecycle && Platform.isWindows) {
-      _desktopLifecycle = DesktopLifecycleService(store: _accountStore);
+      _desktopLifecycle = DesktopLifecycleService(
+        store: _accountStore,
+        startSilent: widget.startSilent,
+      );
       unawaited(_desktopLifecycle!.initialize());
     }
   }

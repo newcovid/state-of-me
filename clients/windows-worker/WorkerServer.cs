@@ -258,6 +258,9 @@ public sealed class WorkerServer : IDisposable
             case "settings.save":
                 return SaveSettings(p);
 
+            case "updates.auth":
+                return BuildUpdateAuthPayload();
+
             default:
                 throw new RpcException(-32601, $"Method not found: {method}", "method_not_found");
         }
@@ -588,6 +591,7 @@ public sealed class WorkerServer : IDisposable
         bool keepAccountSession = GetBool(p, "keep_account_session") ?? true;
         var savedEndpoint = settings.Endpoint;
         var savedAutoStart = settings.AutoStart;
+        var savedAutoStartSilent = settings.AutoStartSilent;
         var savedAdditional = settings.AdditionalSettings;
         var savedNativeEndpoint = settings.NativeEndpoint;
         var savedNativeAccount = settings.NativeAccount;
@@ -598,6 +602,7 @@ public sealed class WorkerServer : IDisposable
         {
             Endpoint = savedEndpoint,
             AutoStart = savedAutoStart,
+            AutoStartSilent = savedAutoStartSilent,
             AdditionalSettings = savedAdditional
         };
         if (keepAccountSession)
@@ -647,15 +652,21 @@ public sealed class WorkerServer : IDisposable
         }
         if (GetBool(p, "reset_enrollment_id") == true)
             settings.EnrollmentId = "";
+        bool registryTouched = false;
         if (p.TryGetPropertyValue("auto_start", "autoStart", out var autoNode) && autoNode != null)
         {
-            bool autoStart = autoNode.GetValue<bool>();
-            settings.AutoStart = autoStart;
-            if (GetBool(p, "update_registry") ?? true)
-            {
-                var exePath = ResolveAutoStartPath(GetString(p, "autostart_path", "autostartPath"));
-                UpdateAutoStartRegistry(autoStart, exePath);
-            }
+            settings.AutoStart = autoNode.GetValue<bool>();
+            registryTouched = true;
+        }
+        if (p.TryGetPropertyValue("auto_start_silent", "autoStartSilent", out var silentNode) && silentNode != null)
+        {
+            settings.AutoStartSilent = silentNode.GetValue<bool>();
+            registryTouched = true;
+        }
+        if (registryTouched && (GetBool(p, "update_registry") ?? true))
+        {
+            var exePath = ResolveAutoStartPath(GetString(p, "autostart_path", "autostartPath"));
+            UpdateAutoStartRegistry(settings.AutoStart, exePath, settings.AutoStartSilent);
         }
         if (p.TryGetPropertyValue("additional_settings", "additionalSettings", out var addNode) && addNode is JsonObject addObj)
         {
@@ -696,16 +707,38 @@ public sealed class WorkerServer : IDisposable
         return null;
     }
 
-    static void UpdateAutoStartRegistry(bool enabled, string? exePath)
+    public static string BuildAutoStartCommand(string exePath, bool silent) =>
+        silent ? "\"" + exePath + "\" --silent" : "\"" + exePath + "\"";
+
+    static void UpdateAutoStartRegistry(bool enabled, string? exePath, bool silent)
     {
         using var key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
         if (enabled)
         {
             if (!string.IsNullOrWhiteSpace(exePath))
-                key.SetValue("StateOfMe", "\"" + exePath + "\"");
+                key.SetValue("StateOfMe", BuildAutoStartCommand(exePath, silent));
         }
         else
             key.DeleteValue("StateOfMe", false);
+    }
+
+    JsonObject BuildUpdateAuthPayload()
+    {
+        var ep = !string.IsNullOrWhiteSpace(settings.Endpoint)
+            ? settings.Endpoint
+            : settings.NativeEndpoint;
+        var sessionToken = settings.AccountSession;
+        var token = sessionToken.Length >= 24
+            ? sessionToken
+            : (!settings.ConnectionInvalid && settings.Token.Length >= 24 ? settings.Token : "");
+        return new JsonObject
+        {
+            ["endpoint"] = ep,
+            ["token"] = token,
+            ["platform"] = "windows",
+            ["arch"] = "x64",
+            ["abis"] = new JsonArray()
+        };
     }
 
     public JsonObject BuildStatePayload()
@@ -796,6 +829,7 @@ public sealed class WorkerServer : IDisposable
             ["sequence"] = settings.Sequence,
             ["enabled"] = settings.Enabled,
             ["auto_start"] = settings.AutoStart,
+            ["auto_start_silent"] = settings.AutoStartSilent,
             ["additional_settings"] = additional
         };
     }
