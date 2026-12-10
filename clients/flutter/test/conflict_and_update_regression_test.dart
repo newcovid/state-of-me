@@ -194,8 +194,15 @@ void main() {
       final tmpDir = await Directory.systemTemp.createTemp('som_upd_launch_');
       addTearDown(() => tmpDir.delete(recursive: true));
       final fakeInstaller = File(
-        '${tmpDir.path}${Platform.pathSeparator}fake_installer.bat',
-      )..writeAsStringSync('@echo off\r\nexit /b 0\r\n');
+        '${tmpDir.path}${Platform.pathSeparator}'
+        '${Platform.isWindows ? 'fake_installer.bat' : 'fake_installer.sh'}',
+      );
+      if (Platform.isWindows) {
+        fakeInstaller.writeAsStringSync('@echo off\r\nexit /b 0\r\n');
+      } else {
+        fakeInstaller.writeAsStringSync('#!/bin/sh\nexit 0\n');
+        await Process.run('chmod', ['+x', fakeInstaller.path]);
+      }
 
       await checker.installWindowsUpdate(
         fakeInstaller,
